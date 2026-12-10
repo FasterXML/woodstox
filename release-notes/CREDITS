@@ -215,6 +215,9 @@ Aizal Khan (@aizu-m)
  (7.2.2)
 * Contributed #330: Disable external entity resolution in MSV schema factories
  (7.3.0)
+* Contributed fix for #352: `XMLStreamWriter` emits illegal `&#xfffe;`/`&#xffff;`
+  for U+FFFE/U+FFFF, bypassing `InvalidCharHandler`
+ (7.4.0)
 
 Skrethel (@Skrethel)
 
