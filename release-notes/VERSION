@@ -6,6 +6,10 @@ Project: woodstox
 
 7.4.0 (not yet released)
 
+#352: `XMLStreamWriter` emits illegal `&#xfffe;`/`&#xffff;` for U+FFFE/U+FFFF,
+  bypassing `InvalidCharHandler`
+ (reported by @orcunbalcilar)
+ (fix contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)
 

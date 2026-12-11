@@ -40,6 +40,12 @@ public class TestContentValidation
      */
     final static int UNESCAPABLE_KINDS = 6;
 
+    /**
+     * Number of content types that escape illegal chars as character
+     * entities; see {@link #writeEscapable}.
+     */
+    final static int ESCAPABLE_KINDS = 3;
+
     /*
     ////////////////////////////////////////////////////
     // Main test methods
@@ -483,11 +489,170 @@ public class TestContentValidation
         }
     }
 
+    /**
+     * [woodstox-core#352]: U+FFFE and U+FFFF are excluded from production [2]
+     * Char, so they can be written neither literally nor as a character
+     * reference. Text and attribute values took the "not representable in
+     * this encoding" branch instead, and were emitted as "&amp;#xfffe;" --
+     * output Woodstox itself then refuses to read.
+     */
+    @Test
+    public void testNonCharsRejectedInEscapableContent()
+        throws XMLStreamException
+    {
+        for (int c = 0xFFFE; c <= 0xFFFF; ++c) {
+            for (int i = 0; i <= 2; ++i) {
+                XMLOutputFactory2 f = getFactory(i, true, false);
+                for (int enc = 0; enc <= 3; ++enc) {
+                    for (int kind = 0; kind < ESCAPABLE_KINDS; ++kind) {
+                        XMLStreamWriter2 sw = createWriter(f, enc, null);
+                        sw.writeStartDocument();
+                        sw.writeStartElement("root");
+                        try {
+                            writeEscapable(sw, kind, "x" + ((char) c) + "y");
+                            fail("Expected an XMLStreamException for U+"
+                                    +Integer.toHexString(c).toUpperCase()
+                                    +" in escapable content (type "+i+", enc "+enc+", kind "+kind+")");
+                        } catch (XMLStreamException sex) {
+                            // good
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * [woodstox-core#352], unescapable half: the char-backed backend
+     * ({@code BufferingXmlWriter}, used for Writer output and for UTF-8/UTF-16
+     * byte output) wrote U+FFFE/U+FFFF straight through into CDATA, comments
+     * and PI bodies.
+     */
+    @Test
+    public void testNonCharsRejectedInUnescapableContent()
+        throws XMLStreamException
+    {
+        for (int c = 0xFFFE; c <= 0xFFFF; ++c) {
+            for (int i = 0; i <= 2; ++i) {
+                XMLOutputFactory2 f = getFactory(i, true, false);
+                for (int enc = 0; enc <= 1; ++enc) { // StringWriter, UTF-8
+                    for (int kind = 0; kind < 4; ++kind) { // comment, CDATA x2, PI
+                        XMLStreamWriter2 sw = createWriter(f, enc, null);
+                        sw.writeStartDocument();
+                        sw.writeStartElement("root");
+                        try {
+                            writeUnescapable(sw, kind, "x" + ((char) c) + "y");
+                            fail("Expected an XMLStreamException for U+"
+                                    +Integer.toHexString(c).toUpperCase()
+                                    +" in unescapable content (type "+i+", enc "+enc+", kind "+kind+")");
+                        } catch (XMLStreamException sex) {
+                            // good
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The [woodstox-core#352] fix must go through the configured
+     * {@link InvalidCharHandler} like every other invalid char, so that
+     * callers which opt into replacement keep getting readable output.
+     */
+    @Test
+    public void testNonCharsReplacedByHandler()
+        throws Exception
+    {
+        for (int enc = 0; enc <= 3; ++enc) {
+            XMLOutputFactory2 f = getFactory(1, true, false);
+            f.setProperty(WstxOutputProperties.P_OUTPUT_INVALID_CHAR_HANDLER,
+                    new InvalidCharHandler.ReplacingHandler('?'));
+            StringWriter strw = new StringWriter();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            XMLStreamWriter2 sw = createWriter(f, enc, new Object[] { strw, bos });
+            sw.writeStartElement("root");
+            // non-chars escaped to keep this file pure ASCII
+            sw.writeAttribute("attr", "x\uFFFEy");
+            sw.writeCharacters("a\uFFFFb");
+            if (enc <= 1) { // CDATA has no character-entity fallback at all
+                sw.writeCData("c\uFFFEd");
+            }
+            sw.writeEndElement();
+            sw.writeEndDocument();
+            sw.close();
+
+            String doc = (enc == 0) ? strw.toString()
+                    : new String(bos.toByteArray(), encodingFor(enc));
+            XMLStreamReader sr = getReader(doc);
+            assertTokenType(START_ELEMENT, sr.next());
+            assertEquals("x?y", sr.getAttributeValue(0));
+            assertTokenType(CHARACTERS, sr.next());
+            assertEquals("a?b", getAndVerifyText(sr));
+            if (enc <= 1) {
+                assertTokenType(CDATA, sr.next());
+                assertEquals("c?d", getAndVerifyText(sr));
+            }
+        }
+    }
+
+    /**
+     * U+FDD0-U+FDEF and the supplementary non-characters (U+1FFFE here) are
+     * discouraged but <b>are</b> production [2] Char, so the
+     * [woodstox-core#352] fix must leave them alone.
+     */
+    @Test
+    public void testOtherNonCharactersStillWritten()
+        throws Exception
+    {
+        for (int enc = 0; enc <= 3; ++enc) {
+            XMLOutputFactory2 f = getFactory(1, true, false);
+            StringWriter strw = new StringWriter();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            XMLStreamWriter2 sw = createWriter(f, enc, new Object[] { strw, bos });
+            sw.writeStartElement("root");
+            // U+FDD0 and U+1FFFE, escaped to keep this file pure ASCII
+            sw.writeCharacters("a\uFDD0b\uD83F\uDFFEc");
+            sw.writeEndElement();
+            sw.writeEndDocument();
+            sw.close();
+
+            String doc = (enc == 0) ? strw.toString()
+                    : new String(bos.toByteArray(), encodingFor(enc));
+            XMLStreamReader sr = getReader(doc);
+            assertTokenType(START_ELEMENT, sr.next());
+            assertTokenType(CHARACTERS, sr.next());
+            assertEquals("a\uFDD0b\uD83F\uDFFEc", getAndVerifyText(sr));
+        }
+    }
+
     /*
 ////////////////////////////////////////////////////
 // Internal methods
 ////////////////////////////////////////////////////
 */
+
+    /**
+     * Writes given content as one of the content types that escape illegal
+     * characters as character entities; covers both the String and char[]
+     * variants, since writers implement them separately.
+     */
+    private void writeEscapable(XMLStreamWriter2 sw, int kind, String content)
+        throws XMLStreamException
+    {
+        char[] ch = content.toCharArray();
+
+        switch (kind) {
+        case 0:
+            sw.writeCharacters(content);
+            break;
+        case 1:
+            sw.writeCharacters(ch, 0, ch.length);
+            break;
+        default:
+            sw.writeAttribute("attr", content);
+            break;
+        }
+    }
 
     // enc: 0 -> StringWriter, 1 -> UTF-8, 2 -> ISO-8859-1, 3 -> US-ASCII
     private String encodingFor(int enc)

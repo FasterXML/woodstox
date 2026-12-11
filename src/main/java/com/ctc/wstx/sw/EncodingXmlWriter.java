@@ -828,6 +828,13 @@ public abstract class EncodingXmlWriter
     protected final int writeAsEntity(int c)
         throws IOException
     {
+        /* [woodstox#352]: U+FFFE/U+FFFF are outside production [2] Char in
+         * both XML 1.0 and 1.1, so a character reference is no more legal
+         * than the character itself; let the invalid-char handler decide.
+         */
+        if (c == 0xFFFE || c == 0xFFFF) {
+            c = handleInvalidChar(c);
+        }
         byte[] buf = mOutputBuffer;
         int ptr = mOutputPtr;
         if ((ptr + 10) >= buf.length) { // &#x [up to 6 hex digits] ;
