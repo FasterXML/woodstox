@@ -96,4 +96,49 @@ public class TestXmlChars
         assertTrue(WstxInputData.isNameChar((char) 0xB7, true, true));
         assertFalse(WstxInputData.isNameStartChar((char) 0xB7, true, true));
     }
+
+    // The supplementary part of NameStartChar/NameChar stops at
+    // [#x10000-#xEFFFF] in both XML 1.0 (5th ed) and XML 1.1, so code points
+    // from U+F0000 up (planes 15 and 16) are not name chars. Since names are
+    // classified one UTF-16 code unit at a time, that is the high surrogate
+    // range 0xDB80 - 0xDBFF; 0xD800 - 0xDB7F covers U+10000 - U+EFFFF.
+    @Test
+    public void testSupplementaryNameChars()
+    {
+        for (boolean xml11 : new boolean[] { false, true }) {
+            // high surrogates of U+10000 - U+EFFFF stay legal
+            assertTrue(WstxInputData.isNameStartChar((char) 0xD800, true, xml11));
+            assertTrue(WstxInputData.isNameStartChar((char) 0xDB7F, true, xml11));
+            assertTrue(WstxInputData.isNameChar((char) 0xD800, true, xml11));
+            assertTrue(WstxInputData.isNameChar((char) 0xDB7F, true, xml11));
+
+            // high surrogates of U+F0000 - U+10FFFF do not
+            assertFalse(WstxInputData.isNameStartChar((char) 0xDB80, true, xml11));
+            assertFalse(WstxInputData.isNameStartChar((char) 0xDBFF, true, xml11));
+            assertFalse(WstxInputData.isNameChar((char) 0xDB80, true, xml11));
+            assertFalse(WstxInputData.isNameChar((char) 0xDBFF, true, xml11));
+
+            // low surrogates complete a legal pair, but can not start a name
+            assertFalse(WstxInputData.isNameStartChar((char) 0xDC00, true, xml11));
+            assertFalse(WstxInputData.isNameStartChar((char) 0xDFFF, true, xml11));
+            assertTrue(WstxInputData.isNameChar((char) 0xDC00, true, xml11));
+            assertTrue(WstxInputData.isNameChar((char) 0xDFFF, true, xml11));
+        }
+    }
+
+    // Same boundary, as seen by the String-based checks used by the writers
+    // and by typed access
+    @Test
+    public void testSupplementaryNamesAsString()
+    {
+        for (boolean xml11 : new boolean[] { false, true }) {
+            assertEquals(-1, WstxInputData.findIllegalNameChar("\uD800\uDC00", true, xml11));
+            assertEquals(-1, WstxInputData.findIllegalNameChar("a\uDB7F\uDFFF", true, xml11));
+            assertEquals(0, WstxInputData.findIllegalNameChar("\uDB80\uDC00", true, xml11));
+            assertEquals(1, WstxInputData.findIllegalNameChar("a\uDBFF\uDFFF", true, xml11));
+
+            assertEquals(-1, WstxInputData.findIllegalNmtokenChar("\uDB7F\uDFFF", true, xml11));
+            assertEquals(0, WstxInputData.findIllegalNmtokenChar("\uDBFF\uDFFF", true, xml11));
+        }
+    }
 }
