@@ -363,11 +363,13 @@ public final class XmlChars
             if (c <= 0xD7A3) { // 0xAC00 - 0xD7A3, valid base chars
                 return true;
             }
-            /* As to surrogate pairs... let's do the bare minimum;
-             * 0xD800 - 0xDBFF (high surrogate) are ok; low surrogates
-             * can only follow high one
+            /* As to surrogate pairs... let's do the bare minimum; pairing
+             * is not checked here, but the plane is: no Name production goes
+             * past [#x10000-#xEFFFF], and a high surrogate above 0xDB7F
+             * starts a code point of 0xF0000 or higher. Low surrogates can
+             * only follow a high one.
              */
-            return (c <= 0xDBFF && c >= 0xD800);
+            return (c <= 0xDB7F && c >= 0xD800);
         }
         // but then we'll just need to use the table...
         @SuppressWarnings("cast")
@@ -385,11 +387,14 @@ public final class XmlChars
             if (c <= 0xD7A3) { // 0xAC00 - 0xD7A3, valid base chars
                 return true;
             }
-            /* As to surrogate pairs... let's do the bare minimum;
-             * 0xD800 - 0xDFFF (high, low surrogate) are ok (need to
-             * check pairing in future)
+            /* As to surrogate pairs... let's do the bare minimum; pairing
+             * is not checked here (need to check that in future), but
+             * 0xDB80 - 0xDBFF are not: they start a code point of 0xF0000 or
+             * higher, past the [#x10000-#xEFFFF] of the Name productions.
+             * Any low surrogate is fine as the second half.
              */
-            return (c >= 0xD800 && c <= 0xDFFF);
+            return (c >= 0xD800 && c <= 0xDB7F)
+                || (c >= 0xDC00 && c <= 0xDFFF);
         }
         // but then we'll just need to use the table...
         @SuppressWarnings("cast")
@@ -435,8 +440,11 @@ public final class XmlChars
              * I know, but allows valid combinations, just doesn't catch
              * invalid ones
              */
-            if (c <= 0xDBFF) { // 0x3001 - 0xD7FF (chars),
-                // 0xD800 - 0xDBFF (high surrogate) are ok (unlike DC00-DFFF)
+            if (c <= 0xDB7F) { // 0x3001 - 0xD7FF (chars),
+                /* 0xD800 - 0xDB7F (high surrogate of [#x10000-#xEFFFF]) are
+                 * ok; 0xDB80 - 0xDBFF start 0xF0000 and up, which NameStartChar
+                 * does not include, and DC00-DFFF can not start a name
+                 */
                 return true;
             }
             if (c >= 0xF900 && c <= 0xFFFD) {
@@ -482,8 +490,11 @@ public final class XmlChars
              * I know, but allows valid combinations, just doesn't catch
              * invalid ones
              */
-            if (c <= 0xDFFF) { // 0x3001 - 0xD7FF (chars),
-                // 0xD800 - 0xDFFF (high, low surrogate) are ok:
+            if (c <= 0xDB7F || (c >= 0xDC00 && c <= 0xDFFF)) {
+                /* 0x3001 - 0xD7FF (chars), 0xD800 - 0xDB7F (high surrogate of
+                 * [#x10000-#xEFFFF]) and any low surrogate are ok; 0xDB80 -
+                 * 0xDBFF start 0xF0000 and up, which NameChar does not include
+                 */
                 return true;
             }
             if (c >= 0xF900 && c <= 0xFFFD) {
