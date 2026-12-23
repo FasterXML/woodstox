@@ -150,6 +150,8 @@ Winfried Gerlach (@winfriedgerlach)
  (7.3.0)
 * Contributed #341: Speed up text scanning in BasicStreamReader; P_MAX_TEXT_LENGTH now counts all chars of skipped text
  (7.3.0)
+* Contributed #344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
+ (7.3.0)
 
 Dennis Sosnoski (@dsosnoski)
 
@@ -215,6 +217,8 @@ Aizal Khan (@aizu-m)
  (7.2.2)
 * Contributed #321: Honour `external-parameter-entities` feature in SAX layer
  (7.2.2)
+* Contributed #330: Disable external entity resolution in MSV schema factories
+ (7.3.0)
 
 Skrethel (@Skrethel)
 
