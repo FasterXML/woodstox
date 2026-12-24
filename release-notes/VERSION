@@ -8,6 +8,8 @@ Project: woodstox
 
 #313: Improve performance of `BasicStreamReader.readTextSecondary()` by using bulk-copy
  (contributed by @winfriedgerlach)
+#344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
+ (contributed by @winfriedgerlach)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)
 
@@ -28,8 +30,6 @@ Project: woodstox
 #336: Fix truncating upper char bits in `MergedReader.read()`
  (contributed by @winfriedgerlach)
 #341: Speed up text scanning in BasicStreamReader; P_MAX_TEXT_LENGTH now counts all chars of skipped text
- (contributed by @winfriedgerlach)
-#344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
  (contributed by @winfriedgerlach)
 
 7.2.2 (03-Aug-2026)
