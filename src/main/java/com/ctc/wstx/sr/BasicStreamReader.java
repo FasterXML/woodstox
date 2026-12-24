@@ -3346,7 +3346,7 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
         }
 
         // fast path for common case
-        if (isMatchingEndTagFullyInBuffer()) {
+        if (tryReadMatchingEndTag()) {
             endElemMatched();
             return;
         }
@@ -3430,9 +3430,13 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
     }
 
     /**
-     * Checks if rest of the end tag of the current element (<code>prefix:name&gt;</code>) is fully in the input buffer.
+     * Tries to read rest of the end tag of the current element (<code>prefix:name&gt;</code>),
+     * if it is fully in the input buffer.
+     *
+     * @return True if the end tag matched and was consumed; false if not, in which
+     *   case the input pointer is left unchanged
      */
-    private boolean isMatchingEndTagFullyInBuffer()
+    private boolean tryReadMatchingEndTag()
     {
         final String prefix = mElementStack.getPrefix();
         final String localName = mElementStack.getLocalName();
