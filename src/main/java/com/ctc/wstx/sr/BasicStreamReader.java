@@ -4905,22 +4905,27 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
                 }
             }
 
-            // Bulk-copy plain text, up to the next special char, end of buffered
-            // input or end of output segment (always has room for at least one char)
-            final int runEnd = firstSpecialTextChar(inputBuffer, inputPtr,
-                    Math.min(inputLen, inputPtr + (outBuf.length - outPtr)));
-            final int runLen = runEnd - inputPtr;
-            if (runLen > 0) {
-                System.arraycopy(inputBuffer, inputPtr, outBuf, outPtr, runLen);
-                inputPtr = runEnd;
-                outPtr += runLen;
-                if (outPtr >= outBuf.length) { // filled the segment
-                    if ((outBuf = _expandOutputForText(inputPtr, outBuf, shortestSegment)) == null) { // got enough, leave
-                        return false;
+            // Bulk-copy plain text up to the next special char or end of buffered input.
+            // (note: scan is deliberately not limited to room in the output segment:
+            // that was measured to slow down text with very short runs, see [woodstox#313])
+            {
+                int runEnd = firstSpecialTextChar(inputBuffer, inputPtr, inputLen);
+                while (inputPtr < runEnd) {
+                    int n = runEnd - inputPtr;
+                    int room = outBuf.length - outPtr;
+                    if (n > room) {
+                        n = room;
                     }
-                    verifyLimit("Text size", mConfig.getMaxTextLength(), mTextBuffer.size());
-                    outPtr = 0;
-                    continue;
+                    System.arraycopy(inputBuffer, inputPtr, outBuf, outPtr, n);
+                    inputPtr += n;
+                    outPtr += n;
+                    if (outPtr >= outBuf.length) { // filled the segment
+                        if ((outBuf = _expandOutputForText(inputPtr, outBuf, shortestSegment)) == null) {
+                            return false;
+                        }
+                        verifyLimit("Text size", mConfig.getMaxTextLength(), mTextBuffer.size());
+                        outPtr = 0;
+                    }
                 }
                 if (inputPtr >= inputLen) { // consumed all buffered input; reload
                     continue;
