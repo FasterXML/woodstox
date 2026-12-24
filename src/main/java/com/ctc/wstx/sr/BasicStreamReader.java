@@ -3350,7 +3350,19 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
             endElemMatched();
             return;
         }
+        readEndElemSlow();
+    }
 
+    /**
+     * Slow path of {@link #readEndElem()}: handles end tags split across input
+     * buffers, white space before closing bracket, and reporting of mismatches.
+     *<p>
+     * NOTE: kept separate so that {@link #readEndElem()} is small enough for JIT
+     * to inline.
+     */
+    private void readEndElemSlow()
+        throws XMLStreamException
+    {
         char c = (mInputPtr < mInputEnd) ? mInputBuffer[mInputPtr++]
             : getNextCharFromCurrent(SUFFIX_IN_CLOSE_ELEMENT);
         // Quick check first; missing name?
