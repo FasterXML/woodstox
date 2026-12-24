@@ -15,8 +15,6 @@ public final class TextBuilder
 
     private int mBufferLen;
 
-    private String mResultString;
-
     /*
     ///////////////////////////////////////////////////////////////////////
     // Life-cycle:
@@ -40,7 +38,6 @@ public final class TextBuilder
      */
     public void reset() {
         mBufferLen = 0;
-        mResultString = null;
     }
 
     /*
@@ -53,12 +50,14 @@ public final class TextBuilder
         return mBufferLen == 0;
     }
 
+    /**
+     * @deprecated Since 7.3 no longer used by Woodstox: use {@link #getCharBuffer()}
+     *   and {@link #getCharSize()} instead
+     */
+    @Deprecated
     public String getAllValues()
     {
-        if (mResultString == null) {
-            mResultString = new String(mBuffer, 0, mBufferLen);
-        }
-        return mResultString;
+        return new String(mBuffer, 0, mBufferLen);
     }
 
     /**
