@@ -4658,22 +4658,8 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
     }
 
     /**
-     * Scans a run of XML text content and returns the index in {@code [from, end)}
-     * of the first character that requires per-character handling while reading
-     * character data, or {@code end} if the whole range is "pure" text that can be
-     * copied verbatim.
-     *<p>
-     * The characters that need handling are exactly those {@link #isSpecialTextChar}
-     * reports, i.e. the ones the scalar text loop branches on: control characters
-     * other than tab (incl. {@code \n} and {@code \r}), {@code '<'} (segment end),
-     * {@code '&'} (entity) and {@code '>'} (possible {@code ]]>}). Everything else
-     * -- including tab, space, digits or {@code '='} -- is plain text the loop
-     * copies unchanged, so it is safe to skip here. This lets
-     * {@link #readTextSecondary} bulk-copy the plain run with a single
-     * {@link System#arraycopy} instead of one char at a time.
-     *<p>
-     * (the branch-free check keeps this at one branch per char; a separate
-     * comparison per special char is slower on long runs, even when well predicted)
+     * Returns index of the first character in {@code [from, end)} for which
+     * {@link #isSpecialTextChar} returns true, or {@code end} if there is none.
      */
     private static int firstSpecialTextChar(char[] buf, int from, int end)
     {
@@ -4919,30 +4905,22 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
                 }
             }
 
-            /* Bulk-copy the run of "pure" text characters (those needing no
-             * per-character handling) up to the next special char, honouring
-             * output-segment boundaries exactly as the per-char loop below would.
-             * A single System.arraycopy replaces the per-character copy for the
-             * common case of long runs of plain text (large text/CDATA nodes).
-             */
-            {
-                int runEnd = firstSpecialTextChar(inputBuffer, inputPtr, inputLen);
-                while (inputPtr < runEnd) {
-                    int n = runEnd - inputPtr;
-                    int room = outBuf.length - outPtr;
-                    if (n > room) {
-                        n = room;
+            // Bulk-copy plain text, up to the next special char, end of buffered
+            // input or end of output segment (always has room for at least one char)
+            final int runEnd = firstSpecialTextChar(inputBuffer, inputPtr,
+                    Math.min(inputLen, inputPtr + (outBuf.length - outPtr)));
+            final int runLen = runEnd - inputPtr;
+            if (runLen > 0) {
+                System.arraycopy(inputBuffer, inputPtr, outBuf, outPtr, runLen);
+                inputPtr = runEnd;
+                outPtr += runLen;
+                if (outPtr >= outBuf.length) { // filled the segment
+                    if ((outBuf = _expandOutputForText(inputPtr, outBuf, shortestSegment)) == null) { // got enough, leave
+                        return false;
                     }
-                    System.arraycopy(inputBuffer, inputPtr, outBuf, outPtr, n);
-                    inputPtr += n;
-                    outPtr += n;
-                    if (outPtr >= outBuf.length) { // filled the segment
-                        if ((outBuf = _expandOutputForText(inputPtr, outBuf, shortestSegment)) == null) {
-                            return false;
-                        }
-                        verifyLimit("Text size", mConfig.getMaxTextLength(), mTextBuffer.size());
-                        outPtr = 0;
-                    }
+                    verifyLimit("Text size", mConfig.getMaxTextLength(), mTextBuffer.size());
+                    outPtr = 0;
+                    continue;
                 }
                 if (inputPtr >= inputLen) { // consumed all buffered input; reload
                     continue;
@@ -4950,7 +4928,7 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
             }
             char c = inputBuffer[inputPtr++];
 
-            // Most common case is we don't have special char, thus:
+            // Plain text was bulk-copied above, so this is always a special char:
             if (isSpecialTextChar(c)) {
                 if (c < CHAR_SPACE) {
                     if (c == '\n') {
