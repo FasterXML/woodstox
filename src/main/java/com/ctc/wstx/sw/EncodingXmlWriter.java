@@ -334,16 +334,7 @@ public abstract class EncodingXmlWriter
         }
         writeRaw(rootName, 0, rootName.length());
         if (systemId != null) {
-            // A SystemLiteral has no escaping, so a system id containing the
-            // quote char can not be delimited with it; pick the other quote,
-            // and reject the (unserialisable) case where both are present.
-            byte q = BYTE_QUOT;
-            if (systemId.indexOf('"') >= 0) {
-                if (systemId.indexOf('\'') >= 0) {
-                    throwOutputError("Can not write DOCTYPE with system id containing both single and double quotes: \""+systemId+"\"");
-                }
-                q = BYTE_APOS;
-            }
+            final byte q = (byte) quoteCharForSystemId(systemId);
             if (publicId != null) {
                 writeAscii(" PUBLIC \"");
                 writeRaw(publicId, 0, publicId.length());

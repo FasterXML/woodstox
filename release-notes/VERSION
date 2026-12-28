@@ -12,6 +12,9 @@ Project: woodstox
  (contributed by @winfriedgerlach)
 #344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
  (contributed by @winfriedgerlach)
+#346: Delimit DOCTYPE system id containing a double quote with single quotes
+  (and reject one containing both quote characters)
+ (contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)
 
