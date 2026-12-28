@@ -240,7 +240,7 @@ public final class CompactNsContext
              *   namespace unbound via DTD attribute default
              */
             String uri = ns[i+1];
-            if (uri != null && uri.length() > 0) {
+            if (uri != null) {
                 TextEscaper.writeEscapedAttrValue(w, uri);
             }
             w.write('"');

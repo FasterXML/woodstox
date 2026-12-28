@@ -159,7 +159,7 @@ public class MergedNsContext
             // 05-Oct-2026, AK: [woodstox-core#353] needs escaping, like
             //   any other attribute value
             String uri = ns.getNamespaceURI();
-            if (uri != null && uri.length() > 0) {
+            if (uri != null) {
                 TextEscaper.writeEscapedAttrValue(w, uri);
             }
             w.write('"');
