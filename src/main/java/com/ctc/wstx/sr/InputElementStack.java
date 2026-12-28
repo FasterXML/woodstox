@@ -853,6 +853,15 @@ public final class InputElementStack
                 return true;
             }
         }
+        // [woodstox-core#350]: explicit "xml" declaration is not added in mNamespaces
+        // (see resolveAndValidateElement()) but must still override the default
+        if (internedPrefix == "xml") {
+            for (int i = 0, len = mAttrCollector.getNsCount(); i < len; ++i) {
+                if (mAttrCollector.getNsPrefix(i) == internedPrefix) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 

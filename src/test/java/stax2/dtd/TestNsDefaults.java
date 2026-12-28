@@ -82,10 +82,42 @@ public class TestNsDefaults
         // ... "xml" only to its own URI
         _verifyNsFailure("<!ATTLIST node xmlns:xml CDATA 'http://evil'>",
                 "<node />", "redeclare prefix \"xml\"");
-        // ... and an explicit, valid declaration must not let the default through
-        _verifyNsFailure("<!ATTLIST node xmlns:xml CDATA 'http://evil'>",
-                "<node xmlns:xml='"+XMLConstants.XML_NS_URI+"' />",
-                "redeclare prefix \"xml\"");
+    }
+
+    /**
+     * Explicit declaration overrides attribute default, so an invalid default
+     * for "xml" must be ignored if there is a valid explicit declaration; but
+     * only for the element that has the declaration.
+     */
+    @Test
+    public void testExplicitXmlPrefixOverridesDefault()
+        throws XMLStreamException
+    {
+        final String ATTLIST = "<!ATTLIST node xmlns:xml CDATA 'http://evil'>";
+        final String START = "<node xmlns:xml='"+XMLConstants.XML_NS_URI+"'";
+
+        XMLStreamReader2 sr = getReader("<!DOCTYPE node [\n<!ELEMENT node ANY>\n"
+                +ATTLIST+"\n]>"+START+" xml:lang='en' />", true);
+        assertTokenType(DTD, sr.next());
+        assertTokenType(START_ELEMENT, sr.next());
+        assertEquals(0, sr.getNamespaceCount());
+        assertEquals("en", sr.getAttributeValue(XMLConstants.XML_NS_URI, "lang"));
+        assertTokenType(END_ELEMENT, sr.next());
+        sr.close();
+
+        // but declaration of parent does not apply to child
+        sr = getReader("<!DOCTYPE node [\n<!ELEMENT node ANY>\n"
+                +ATTLIST+"\n]>"+START+"><node /></node>", true);
+        assertTokenType(DTD, sr.next());
+        assertTokenType(START_ELEMENT, sr.next());
+        try {
+            sr.next();
+            fail("Expected a failure for child element");
+        } catch (XMLStreamException e) {
+            verifyException(e, "redeclare prefix \"xml\"");
+        } finally {
+            sr.close();
+        }
     }
 
     @Test
