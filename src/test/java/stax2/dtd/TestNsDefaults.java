@@ -143,9 +143,7 @@ public class TestNsDefaults
         try {
             assertTokenType(DTD, sr.next());
             assertTokenType(START_ELEMENT, sr.next());
-            fail("Expected a failure for ["+attlist+"], instead got "
-                    +sr.getNamespaceCount()+" namespace declaration(s), first one bound to \""
-                    +sr.getNamespaceURI(0)+"\"");
+            fail("Expected a failure for ["+attlist+"]");
         } catch (XMLStreamException e) {
             verifyException(e, match);
         } finally {
