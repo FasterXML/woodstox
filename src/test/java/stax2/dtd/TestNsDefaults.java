@@ -160,23 +160,31 @@ public class TestNsDefaults
     }
 
     /**
-     * Declaring "xml" to its own URI via an attribute default remains legal.
+     * Declaring "xml" to its own URI is legal, but the declaration is not
+     * exposed, whether it is explicit or comes from an attribute default.
      */
     @Test
-    public void testValidXmlPrefixFromDefaultAttrs()
+    public void testValidXmlPrefixNotExposed()
         throws XMLStreamException
     {
-        final String XML = "<!DOCTYPE node [\n"
-            +"<!ELEMENT node ANY>\n"
-            +"<!ATTLIST node xmlns:xml CDATA '"+XMLConstants.XML_NS_URI+"'>\n"
-            +"]><node />";
-        XMLStreamReader2 sr = getReader(XML, true);
+        final String XML_URI = XMLConstants.XML_NS_URI;
+        _verifyXmlPrefixNotExposed("<!ATTLIST node xmlns:xml CDATA '"+XML_URI+"'>",
+                "<node xml:lang='en' />");
+        _verifyXmlPrefixNotExposed("",
+                "<node xmlns:xml='"+XML_URI+"' xml:lang='en' />");
+    }
+
+    private void _verifyXmlPrefixNotExposed(String attlist, String docElem)
+        throws XMLStreamException
+    {
+        XMLStreamReader2 sr = getReader("<!DOCTYPE node [\n<!ELEMENT node ANY>\n"
+                +attlist+"\n]>"+docElem, true);
         assertTokenType(DTD, sr.next());
         assertTokenType(START_ELEMENT, sr.next());
         assertEquals("node", sr.getLocalName());
-        assertEquals(1, sr.getNamespaceCount());
-        assertEquals("xml", sr.getNamespacePrefix(0));
-        assertEquals(XMLConstants.XML_NS_URI, sr.getNamespaceURI(0));
+        assertEquals(0, sr.getNamespaceCount());
+        assertEquals(XMLConstants.XML_NS_URI, sr.getNamespaceURI("xml"));
+        assertEquals("en", sr.getAttributeValue(XMLConstants.XML_NS_URI, "lang"));
         assertTokenType(END_ELEMENT, sr.next());
         sr.close();
     }

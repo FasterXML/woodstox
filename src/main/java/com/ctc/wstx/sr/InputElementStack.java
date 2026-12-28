@@ -883,7 +883,10 @@ public final class InputElementStack
             mCurrElement.mDefaultNsURI = uri;
         }
         checkReservedNsBinding(prefix, uri);
-        mNamespaces.addStrings(prefix, uri);
+        // As with explicit declarations, valid "xml" declaration is not exposed
+        if (!"xml".equals(prefix)) {
+            mNamespaces.addStrings(prefix, uri);
+        }
     }
 
     /**
