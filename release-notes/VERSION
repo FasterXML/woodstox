@@ -16,6 +16,7 @@ Project: woodstox
   (and reject one containing both quote characters)
  (contributed by @aizu-m)
 #350: DTD-defaulted `xmlns` declarations bypass reserved prefix/URI constraints
+  (also fix unformatted "{0}" in related error messages)
  (contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)

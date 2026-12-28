@@ -107,6 +107,27 @@ public class TestNsDefaults
     }
 
     /**
+     * Error messages must contain the actual prefix/URI, not an unformatted
+     * "{0}" placeholder, for both defaulted and explicit declarations.
+     */
+    @Test
+    public void testReservedNsErrorMessages()
+        throws XMLStreamException
+    {
+        final String[] uris = { XMLConstants.XML_NS_URI, XMLConstants.XMLNS_ATTRIBUTE_NS_URI };
+        for (String uri : uris) {
+            _verifyNsFailure("<!ATTLIST node xmlns:ns CDATA '"+uri+"'>",
+                    "<node />", "to prefix \"ns\"");
+            _verifyNsFailure("<!ATTLIST node xmlns CDATA '"+uri+"'>",
+                    "<node />", "to prefix \"\"");
+            _verifyNsFailure("", "<node xmlns:ns='"+uri+"' />", "to prefix \"ns\"");
+            _verifyNsFailure("", "<node xmlns='"+uri+"' />", "to prefix \"\"");
+        }
+        _verifyNsFailure("<!ATTLIST node xmlns:xml CDATA ''>",
+                "<node />", "\" to \"\"");
+    }
+
+    /**
      * Declaring "xml" to its own URI via an attribute default remains legal.
      */
     @Test

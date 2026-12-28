@@ -884,6 +884,13 @@ public final class InputElementStack
      */
     private void checkReservedNsBinding(String prefix, String uri) throws XMLStreamException
     {
+        // Error messages are only formatted if given non-null argument(s)
+        if (prefix == null) {
+            prefix = "";
+        }
+        if (uri == null) {
+            uri = "";
+        }
         if ("xmlns".equals(prefix)) {
             // xmlns can never be declared, even to its correct URI
             mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XMLNS);
@@ -895,7 +902,7 @@ public final class InputElementStack
         } else if (XMLConstants.XML_NS_URI.equals(uri)) {
             mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XML_URI, prefix, null);
         } else if (XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(uri)) {
-            mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XMLNS_URI);
+            mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XMLNS_URI, prefix, null);
         }
     }
 
