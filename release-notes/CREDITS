@@ -148,6 +148,12 @@ Winfried Gerlach (@winfriedgerlach)
  (7.3.0)
 * Contributed #341: Speed up text scanning in BasicStreamReader; P_MAX_TEXT_LENGTH now counts all chars of skipped text
  (7.3.0)
+* Contributed #313: Improve performance of `BasicStreamReader.readTextSecondary()` by using bulk-copy
+ (7.4.0)
+* Contributed #339: add fast path to BasicStreamReader.readEndElem()
+ (7.4.0)
+* Contributed #344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
+ (7.4.0)
 
 Dennis Sosnoski (@dsosnoski)
 
@@ -215,8 +221,13 @@ Aizal Khan (@aizu-m)
  (7.2.2)
 * Contributed #330: Disable external entity resolution in MSV schema factories
  (7.3.0)
+* Contributed #346: Delimit DOCTYPE system id containing a double quote with single quotes
+ (7.4.0)
+* Contributed #350: DTD-defaulted `xmlns` declarations bypass reserved
+  prefix/URI constraints
+ (7.4.0)
 * Contributed #353: Namespace URI not escaped by `StartElement.writeAsEncodedUnicode()`
- (7.3.1)
+ (7.4.0)
 
 Skrethel (@Skrethel)
 

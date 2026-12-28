@@ -4,10 +4,25 @@ Project: woodstox
 === Releases ===
 ------------------------------------------------------------------------
 
-7.3.1 (not yet released)
+7.4.0 (not yet released)
 
+#313: Improve performance of `BasicStreamReader.readTextSecondary()` by using bulk-copy
+ (contributed by @winfriedgerlach)
+#339: add fast path to BasicStreamReader.readEndElem()
+ (contributed by @winfriedgerlach)
+#344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
+ (contributed by @winfriedgerlach)
+#346: Delimit DOCTYPE system id containing a double quote with single quotes
+  (and reject one containing both quote characters)
+ (contributed by @aizu-m)
+#350: DTD-defaulted `xmlns` declarations bypass reserved prefix/URI constraints
+  (also fix unformatted "{0}" in related error messages; and do not expose
+   DTD-defaulted `xmlns:xml` declaration, same as with explicit one)
+ (contributed by @aizu-m)
 #353: Namespace URI not escaped by `StartElement.writeAsEncodedUnicode()`
  (contributed by @aizu-m)
+- Update to `oss-parent` v80 for latest Maven plug-in versions
+- Update to `stax2-api` 4.3.2 (from 4.3.1)
 
 7.3.0 (28-Sep-2026)
 
