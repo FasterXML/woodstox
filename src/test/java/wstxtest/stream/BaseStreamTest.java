@@ -5,7 +5,9 @@ import java.util.Random;
 
 import javax.xml.stream.*;
 
+import org.codehaus.stax2.XMLInputFactory2;
 import org.codehaus.stax2.XMLStreamReader2;
+import org.codehaus.stax2.io.Stax2ByteArraySource;
 
 import wstxtest.BaseWstxTest;
 import wstxtest.cfg.*;
@@ -50,6 +52,37 @@ public abstract class BaseStreamTest
         StringWriter sw = new StringWriter();
         ((XMLStreamReader2) sr).getText(sw, false);
         return sw.toString();
+    }
+
+    /*
+    ///////////////////////////////////////////////////////////
+    // Input construction
+    ///////////////////////////////////////////////////////////
+     */
+
+    /**
+     * Encodes each {@code char} as is, so that (unlike with
+     * {@code String.getBytes()}) unpaired surrogates are retained.
+     */
+    protected static byte[] getUtf16Bytes(String input, boolean bigEndian)
+    {
+        int len = input.length();
+        byte[] b = new byte[len+len];
+        int offset = bigEndian ? 1 : 0; // offset for LSB
+        for (int i = 0; i < len; ++i) {
+            int c = input.charAt(i);
+            // BOM is 2-byte, others 1 byte...
+            b[i+i+offset] = (byte) (c & 0xFF);
+            b[i+i+(1 - offset)] = (byte) (c >> 8);
+        }
+        return b;
+    }
+
+    protected XMLStreamReader getReader(byte[] b) throws Exception
+    {
+        XMLInputFactory2 f = getInputFactory();
+        Stax2ByteArraySource src = new Stax2ByteArraySource(b, 0, b.length);
+        return f.createXMLStreamReader(src);
     }
 
     /*
