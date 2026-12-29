@@ -341,18 +341,13 @@ public class TestExternalDTD
     public void testSecureProcessingAllowsResolvedExternalDtd()
         throws IOException, XMLStreamException
     {
-        final File dtd = resolveFile(DTD1);
-        final Object[] locations = {
+        File dtd = resolveFile(DTD1);
+        Object[] locations = {
                 dtd, dtd.toURI().toURL(), new StreamSource(dtd.toURI().toString())
         };
-        for (final Object location : locations) {
+        for (Object location : locations) {
             XMLInputFactory2 f = getFactory();
-            f.setXMLResolver(new XMLResolver() {
-                @Override
-                public Object resolveEntity(String publicID, String systemID, String baseURI, String namespace) {
-                    return location;
-                }
-            });
+            f.setXMLResolver((pubId, sysId, baseURI, ns) -> location);
             f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
             verifyExternalDtdRead(f);
 
@@ -399,7 +394,7 @@ public class TestExternalDTD
     private XMLInputFactory2 getFactory()
         throws XMLStreamException
     {
-        // Let's prevent DTD caching...
+        // New factory each time, so DTD cache is not shared between tests
         XMLInputFactory2 f = getNewInputFactory();
         // Need to support all entities
         setReplaceEntities(f, true);

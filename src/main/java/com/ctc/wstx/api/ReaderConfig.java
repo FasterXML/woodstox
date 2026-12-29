@@ -460,8 +460,8 @@ public final class ReaderConfig
     /**
      * Protocol allow-list for external DTD and external entity references
      * configured through {@link XMLConstants#ACCESS_EXTERNAL_DTD}.
-     * Defaults to {@code "all"} to preserve existing Woodstox behavior unless
-     * users explicitly restrict access.
+     * Unless explicitly set, defaults to {@code "all"} to preserve existing
+     * Woodstox behavior; or to {@code ""} if secure processing is enabled.
      *
      * @since 7.2
      */
@@ -479,7 +479,7 @@ public final class ReaderConfig
      * Precomputed flag for {@link #mAccessExternalDTD}: {@code true} when the
      * allow-list resolves to "allow everything" (i.e. contains the
      * {@code all} token). Kept in sync with {@link #mAccessExternalDTD}
-     * by {@link #parseAccessExternalDTD}.
+     * by {@link #assignAccessExternalDTD}.
      *
      * @since 7.2
      */
@@ -997,13 +997,13 @@ public final class ReaderConfig
             doSupportExternalEntities(false);
         }
         if (!mAccessExternalDTDExplicit) {
-            parseAccessExternalDTD(value ? "" : "all");
+            assignAccessExternalDTD(value ? "" : "all");
         }
     }
 
     public void setAccessExternalDTD(String value) {
         mAccessExternalDTDExplicit = true;
-        parseAccessExternalDTD((value == null) ? "" : value);
+        assignAccessExternalDTD((value == null) ? "" : value);
     }
 
     public void checkExternalDtdAccess(URL url) throws XMLStreamException {
@@ -1049,7 +1049,7 @@ public final class ReaderConfig
         return false;
     }
 
-    private void parseAccessExternalDTD(String value) {
+    private void assignAccessExternalDTD(String value) {
         mAccessExternalDTD = value;
         String normalized = removeAccessExternalWhitespace(value);
         if (normalized.length() == 0) {

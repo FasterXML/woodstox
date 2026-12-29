@@ -5,7 +5,6 @@ import java.io.StringReader;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.SAXParser;
 
-import org.xml.sax.EntityResolver;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 import org.xml.sax.SAXNotSupportedException;
@@ -38,7 +37,7 @@ public class TestSaxProperties extends BaseWstxTest
      *</ul>
      */
     private static String docWithExternalPE() {
-        String systemId = TestSaxProperties.class.getResource("external-pe.dtd").toString();
+        String systemId = externalDtdSystemId();
         return "<!DOCTYPE root [ <!ENTITY % pe SYSTEM \""+systemId+"\"> %pe; ]><root />";
     }
 
@@ -47,8 +46,19 @@ public class TestSaxProperties extends BaseWstxTest
      * external subset (no entity references involved).
      */
     private static String docWithExternalSubset() {
-        String systemId = TestSaxProperties.class.getResource("external-pe.dtd").toString();
+        String systemId = externalDtdSystemId();
         return "<!DOCTYPE root SYSTEM \""+systemId+"\"><root />";
+    }
+
+    private static String externalDtdSystemId() {
+        return TestSaxProperties.class.getResource("external-pe.dtd").toString();
+    }
+
+    private void verifyExternalSubsetRead(SAXParser sp) throws Exception
+    {
+        MyHandler h = new MyHandler();
+        sp.parse(new InputSource(new StringReader(docWithExternalSubset())), h);
+        assertEquals("Should have defaulted attribute from external subset", 1, h._attrs);
     }
 
     private void verifyExternalSubsetDenied(XMLReader r) throws Exception
@@ -160,10 +170,7 @@ public class TestSaxProperties extends BaseWstxTest
     @Test
     public void testExternalSubsetEnabled() throws Exception
     {
-        MyHandler h = new MyHandler();
-        new WstxSAXParserFactory().newSAXParser()
-            .parse(new InputSource(new StringReader(docWithExternalSubset())), h);
-        assertEquals("Should have defaulted attribute from external subset", 1, h._attrs);
+        verifyExternalSubsetRead(new WstxSAXParserFactory().newSAXParser());
     }
 
     // With secure processing enabled, external DTD access is restricted
@@ -182,9 +189,7 @@ public class TestSaxProperties extends BaseWstxTest
     public void testSecureProcessingDeniesCachedExternalSubset() throws Exception
     {
         WstxSAXParserFactory f = new WstxSAXParserFactory();
-        MyHandler h = new MyHandler();
-        f.newSAXParser().parse(new InputSource(new StringReader(docWithExternalSubset())), h);
-        assertEquals("Should have defaulted attribute from external subset", 1, h._attrs);
+        verifyExternalSubsetRead(f.newSAXParser());
 
         XMLReader r = f.newSAXParser().getXMLReader();
         r.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
@@ -206,34 +211,23 @@ public class TestSaxProperties extends BaseWstxTest
     @Test
     public void testSecureProcessingWithEntityResolver() throws Exception
     {
-        final String localId = TestSaxProperties.class.getResource("external-pe.dtd").toString();
         WstxSAXParserFactory f = new WstxSAXParserFactory();
         f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
 
         XMLReader r = f.newSAXParser().getXMLReader();
         MyHandler h = new MyHandler();
         r.setContentHandler(h);
-        r.setEntityResolver(new EntityResolver() {
-            @Override
-            public InputSource resolveEntity(String publicId, String systemId) {
-                return new InputSource(localId);
-            }
-        });
+        r.setEntityResolver((pubId, sysId) -> new InputSource(externalDtdSystemId()));
         r.parse(new InputSource(new StringReader(
                 "<!DOCTYPE root SYSTEM \"http://localhost/no-such.dtd\"><root />")));
         assertEquals("Should have defaulted attribute from local copy", 1, h._attrs);
 
         r = f.newSAXParser().getXMLReader();
-        r.setEntityResolver(new EntityResolver() {
-            @Override
-            public InputSource resolveEntity(String publicId, String systemId) {
-                return null;
-            }
-        });
+        r.setEntityResolver((pubId, sysId) -> null);
         verifyExternalSubsetDenied(r);
     }
 
-    // ... but access may be re-allowed with the standard JAXP property
+    // With secure processing, access may be re-allowed with the standard JAXP property
     @Test
     public void testSecureProcessingAllowsExplicitExternalDtdAccess() throws Exception
     {
@@ -244,10 +238,7 @@ public class TestSaxProperties extends BaseWstxTest
 
         sp.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "file");
         assertEquals("file", sp.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
-
-        MyHandler h = new MyHandler();
-        sp.parse(new InputSource(new StringReader(docWithExternalSubset())), h);
-        assertEquals("Should have defaulted attribute from external subset", 1, h._attrs);
+        verifyExternalSubsetRead(sp);
     }
 
     // Property may also be used on its own, via XMLReader
