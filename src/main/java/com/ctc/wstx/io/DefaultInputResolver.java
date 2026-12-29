@@ -211,6 +211,8 @@ public final class DefaultInputResolver
      * default: the replacement can also swallow the input that follows the
      * malformed sequence (for UTF-16, the code unit following an unpaired
      * high surrogate), which may be markup.
+     *
+     * @since 7.4
      */
     static Reader constructJdkReader(InputStream in, String encoding)
         throws UnsupportedEncodingException
