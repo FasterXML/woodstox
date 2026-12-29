@@ -167,88 +167,30 @@ public final class ElementIdMap
     public ElementId addReferenced(char[] buffer, int start, int len, int hash,
                                    Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        int index = (hash & mIndexMask);
-        ElementId id = mTable[index];
-        int chainLen = 0;
-
-        while (id != null) {
-            if (id.idMatches(buffer, start, len)) { // found existing one
-                return id;
-            }
-            id = id.nextColliding();
-            ++chainLen;
+        ElementId id = findFromTable(buffer, start, len, hash);
+        if (id != null) {
+            return id;
         }
-        // Full chain (or ids spilled already): String variant deals with mOverflow
-        if (mOverflow != null || chainLen >= SymbolTable.MAX_COLL_CHAIN_LENGTH) {
-            return addReferenced(new String(buffer, start, len), loc, elemName, attrName);
-        }
-
-        // Not found, need to create a placeholder...
-
-        // But first, do we need more room?
-        if (mSize >= mSizeThreshold) {
-            rehash();
-            // Index changes, for the new entr:
-            index = (hash & mIndexMask);
-        }
-        ++mSize;
-
-        // Ok, then, let's create the entry
-        String idStr = new String(buffer, start, len);
-        id = new ElementId(idStr, loc, false, elemName, attrName);
-
-        // First, let's link it to Map; all ids have to be connected
-        id.setNextColliding(mTable[index]);
-        mTable[index] = id;
-
-        // And then add the undefined entry at the end of list
-        if (mHead == null) {
-            mHead = mTail = id;
-        } else {
-            mTail.linkUndefined(id);
-            mTail = id;
-        }
-        return id;
+        return addReferenced(new String(buffer, start, len), hash, loc, elemName, attrName);
     }
 
     public ElementId addReferenced(String idStr,
                                    Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        int hash = calcHash(idStr, mHashSeed);
-        int index = (hash & mIndexMask);
-        ElementId id = mTable[index];
-        int chainLen = 0;
+        return addReferenced(idStr, calcHash(idStr, mHashSeed), loc, elemName, attrName);
+    }
 
-        while (id != null) {
-            if (id.idMatches(idStr)) { // found existing one
-                return id;
-            }
-            id = id.nextColliding();
-            ++chainLen;
-        }
-        if (mOverflow != null && (id = mOverflow.get(idStr)) != null) {
+    private ElementId addReferenced(String idStr, int hash,
+                                    Location loc, PrefixedName elemName, PrefixedName attrName)
+    {
+        ElementId id = find(idStr, hash);
+        if (id != null) {
             return id;
         }
 
         // Not found, need to create a placeholder...
-        if (chainLen >= SymbolTable.MAX_COLL_CHAIN_LENGTH) {
-            id = addOverflow(new ElementId(idStr, loc, false, elemName, attrName));
-        } else {
-            // But first, do we need more room?
-            if (mSize >= mSizeThreshold) {
-                rehash();
-                // Index changes, for the new entr:
-                index = (hash & mIndexMask);
-            }
-            ++mSize;
-
-            // Ok, then, let's create the entry
-            id = new ElementId(idStr, loc, false, elemName, attrName);
-
-            // First, let's link it to Map; all ids have to be connected
-            id.setNextColliding(mTable[index]);
-            mTable[index] = id;
-        }
+        id = new ElementId(idStr, loc, false, elemName, attrName);
+        insert(id, hash);
 
         // And then add the undefined entry at the end of list
         if (mHead == null) {
@@ -271,129 +213,33 @@ public final class ElementIdMap
     public ElementId addDefined(char[] buffer, int start, int len, int hash,
                                 Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        int index = (hash & mIndexMask);
-        ElementId id = mTable[index];
-        int chainLen = 0;
-
-        while (id != null) {
-            if (id.idMatches(buffer, start, len)) {
-                break;
-            }
-            id = id.nextColliding();
-            ++chainLen;
+        ElementId id = findFromTable(buffer, start, len, hash);
+        if (id != null) {
+            markDefined(id, loc);
+            return id;
         }
-        // Full chain (or ids spilled already): String variant deals with mOverflow
-        if (id == null
-                && (mOverflow != null || chainLen >= SymbolTable.MAX_COLL_CHAIN_LENGTH)) {
-            return addDefined(new String(buffer, start, len), loc, elemName, attrName);
-        }
-
-        /* Not found, can just add it to the Map; no need to add to the
-         * linked list as it's not undefined
-         */
-        if (id == null) {
-            // First, do we need more room?
-            if (mSize >= mSizeThreshold) {
-                rehash();
-                index = (hash & mIndexMask);
-            }
-            ++mSize;
-            String idStr = new String(buffer, start, len);
-            id = new ElementId(idStr, loc, true, elemName, attrName);
-            id.setNextColliding(mTable[index]);
-            mTable[index] = id;
-        } else {
-            /* If already defined, nothing additional to do (we could
-             * signal an error here, though... for now, we'll let caller
-             * do that
-             */
-            if (id.isDefined()) {
-                ;
-            } else {
-                /* Not defined, just need to upgrade, and possibly remove from
-                 * the linked list.
-                 */
-                id.markDefined(loc);
-                
-                /* Ok; if it was the first undefined, need to unlink it, as
-                 * well as potentially next items.
-                 */
-                if (id == mHead) {
-                    do {
-                        mHead = mHead.nextUndefined();
-                    } while (mHead != null && mHead.isDefined());
-                    
-                    // Did we clear up all undefined ids?
-                    if (mHead == null) {
-                        mTail = null;
-                    }
-                }
-            }
-        }
-
-        return id;
+        return addDefined(new String(buffer, start, len), hash, loc, elemName, attrName);
     }
 
     public ElementId addDefined(String idStr,
                                 Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        int hash = calcHash(idStr, mHashSeed);
-        int index = (hash & mIndexMask);
-        ElementId id = mTable[index];
-        int chainLen = 0;
+        return addDefined(idStr, calcHash(idStr, mHashSeed), loc, elemName, attrName);
+    }
 
-        while (id != null) {
-            if (id.idMatches(idStr)) {
-                break;
-            }
-            id = id.nextColliding();
-            ++chainLen;
+    private ElementId addDefined(String idStr, int hash,
+                                 Location loc, PrefixedName elemName, PrefixedName attrName)
+    {
+        ElementId id = find(idStr, hash);
+        if (id != null) {
+            markDefined(id, loc);
+            return id;
         }
-        if (id == null && mOverflow != null) {
-            id = mOverflow.get(idStr);
-        }
-
         /* Not found, can just add it to the Map; no need to add to the
          * linked list as it's not undefined
          */
-        if (id == null && chainLen >= SymbolTable.MAX_COLL_CHAIN_LENGTH) {
-            id = addOverflow(new ElementId(idStr, loc, true, elemName, attrName));
-        } else if (id == null) {
-            if (mSize >= mSizeThreshold) { // need more room
-                rehash();
-                index = (hash & mIndexMask);
-            }
-            ++mSize;
-            id = new ElementId(idStr, loc, true, elemName, attrName);
-            id.setNextColliding(mTable[index]);
-            mTable[index] = id;
-        } else {
-            /* If already defined, nothing additional to do (we could
-             * signal an error here, though... for now, we'll let caller
-             * do that
-             */
-            if (id.isDefined()) {
-                ;
-            } else {
-                /* Not defined, just need to upgrade, and possibly remove from
-                 * the linked list.
-                 */
-                id.markDefined(loc);
-                
-                /* Ok; if it was the first undefined, need to unlink it, as
-                 * well as potentially next items.
-                 */
-                if (id == mHead) {
-                    do {
-                        mHead = mHead.nextUndefined();
-                    } while (mHead != null && mHead.isDefined());
-                    if (mHead == null) { // cleared up all undefined ids?
-                        mTail = null;
-                    }
-                }
-            }
-        }
-
+        id = new ElementId(idStr, loc, true, elemName, attrName);
+        insert(id, hash);
         return id;
     }
 
@@ -467,13 +313,85 @@ public final class ElementIdMap
     //////////////////////////////////////////////////////////
      */
 
-    private ElementId addOverflow(ElementId id)
+    /**
+     * Allocation-free lookup; does not check {@link #mOverflow}, so on a miss
+     * {@link #find} is still needed.
+     */
+    private ElementId findFromTable(char[] buffer, int start, int len, int hash)
     {
-        if (mOverflow == null) {
-            mOverflow = new HashMap<String,ElementId>();
+        ElementId id = mTable[hash & mIndexMask];
+        while (id != null && !id.idMatches(buffer, start, len)) {
+            id = id.nextColliding();
         }
-        mOverflow.put(id.getId(), id);
         return id;
+    }
+
+    private ElementId find(String idStr, int hash)
+    {
+        ElementId id = mTable[hash & mIndexMask];
+        while (id != null && !id.idMatches(idStr)) {
+            id = id.nextColliding();
+        }
+        if (id == null && mOverflow != null) {
+            id = mOverflow.get(idStr);
+        }
+        return id;
+    }
+
+    /**
+     * Method for adding an entry that is known not to exist yet.
+     */
+    private void insert(ElementId id, int hash)
+    {
+        int chainLen = 0;
+        for (ElementId curr = mTable[hash & mIndexMask]; curr != null; curr = curr.nextColliding()) {
+            ++chainLen;
+        }
+        if (chainLen >= SymbolTable.MAX_COLL_CHAIN_LENGTH) {
+            if (mOverflow == null) {
+                mOverflow = new HashMap<String,ElementId>();
+            }
+            mOverflow.put(id.getId(), id);
+            return;
+        }
+        // Do we need more room?
+        if (mSize >= mSizeThreshold) {
+            rehash();
+        }
+        ++mSize;
+        int index = (hash & mIndexMask); // only now, as rehash() changes mask
+        id.setNextColliding(mTable[index]);
+        mTable[index] = id;
+    }
+
+    /**
+     * Method called when definition is found for an existing entry.
+     */
+    private void markDefined(ElementId id, Location loc)
+    {
+        /* If already defined, nothing additional to do (we could
+         * signal an error here, though... for now, we'll let caller
+         * do that
+         */
+        if (id.isDefined()) {
+            return;
+        }
+        // Not defined, just need to upgrade, and possibly remove from the linked list.
+        id.markDefined(loc);
+
+        /* Ok; if it was the first undefined, need to unlink it, as
+         * well as potentially next items.
+         */
+        if (id == mHead) {
+            do {
+                mHead = mHead.nextUndefined();
+            } while (mHead != null && mHead.isDefined());
+
+            // Did we clear up all undefined ids?
+            if (mHead == null) {
+                mTail = null;
+            }
+        }
     }
 
     /**

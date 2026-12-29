@@ -15,6 +15,7 @@
 
 package com.ctc.wstx.util;
 
+import java.util.HashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -75,6 +76,9 @@ public class SymbolTable {
      * (like "xAa" and "xBB") collide for every seed; without a bound, a
      * document full of such names turns every lookup into a scan of one
      * long chain. Names with random hashes never get close to this.
+     *<p>
+     * Only enforced by {@link #findSymbol(char[],int,int,int)} (used for names
+     * from content), and only if symbols are interned: see {@link #mOverflow}.
      */
     protected static final int MAX_COLL_CHAIN_LENGTH = 32;
 
@@ -137,6 +141,16 @@ public class SymbolTable {
      * a power of two.
      */
     protected int mIndexMask;
+
+    /**
+     * Interned symbols left out of the table because their collision chain was
+     * full ({@link #MAX_COLL_CHAIN_LENGTH}). Avoids calling
+     * {@link String#intern} for each occurrence, which can be as slow as the
+     * long chain: JVM's own table may chain the same names together.
+     * Created lazily, so normally null; local to this instance, that is, not
+     * passed by {@link #makeChild} or {@link #mergeChild}.
+     */
+    private HashMap<String,String> mOverflow;
 
     /*
     ////////////////////////////////////////
@@ -436,10 +450,9 @@ public class SymbolTable {
                 if (sym != null) {
                     return sym;
                 }
-                // Full chain: don't grow it any further. intern() still
-                // makes the returned name comparable with '=='
+                // Full chain: don't grow it any further
                 if (mInternStrings && b.length >= MAX_COLL_CHAIN_LENGTH) {
-                    return new String(buffer, start, len).intern();
+                    return findOverflow(new String(buffer, start, len));
                 }
             }
         }
@@ -668,6 +681,23 @@ public class SymbolTable {
     // Internal methods
     //////////////////////////////////////////////////////////
      */
+
+    /**
+     * Since symbols are interned, result is comparable with '==' even if same
+     * name is also added in the main table (of this or another instance).
+     */
+    private String findOverflow(String name)
+    {
+        if (mOverflow == null) {
+            mOverflow = new HashMap<String,String>();
+        }
+        String sym = mOverflow.get(name);
+        if (sym == null) {
+            sym = name.intern();
+            mOverflow.put(sym, sym);
+        }
+        return sym;
+    }
 
     /**
      * Method called when copy-on-write is needed; generally when first
