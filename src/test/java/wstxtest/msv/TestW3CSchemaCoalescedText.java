@@ -97,6 +97,35 @@ public class TestW3CSchemaCoalescedText
         });
     }
 
+    // Validator may be removed after next() has returned a partial text segment:
+    // rest of the text must then be coalesced without validation
+    @Test
+    public void testStopValidatingWithinText() throws Exception
+    {
+        XMLValidationSchema schema = parseW3CSchema(SCHEMA_LIST_MAX_100);
+        XMLStreamReader2 sr = startReader(schema, "<v>1 "+ZEROS+"500</v>");
+        assertTokenType(CHARACTERS, sr.next());
+        assertNotNull(sr.stopValidatingAgainst(schema));
+        int[] result = new int[10];
+        assertEquals(2, sr.readElementAsIntArray(result, 0, result.length));
+        assertEquals(1, result[0]);
+        assertEquals(500, result[1]);
+        assertEquals(-1, sr.readElementAsIntArray(result, 0, result.length));
+        assertTokenType(END_ELEMENT, sr.getEventType());
+        sr.close();
+    }
+
+    @Test
+    public void testStopValidatingBeforeText() throws Exception
+    {
+        XMLValidationSchema schema = parseW3CSchema(SCHEMA_INT);
+        XMLStreamReader2 sr = startReader(schema, "<v>abc</v>");
+        assertNotNull(sr.stopValidatingAgainst(schema));
+        assertEquals("abc", sr.getElementText());
+        assertTokenType(END_ELEMENT, sr.getEventType());
+        sr.close();
+    }
+
     /*
     ///////////////////////////////////////////////////////////////////////
     // Helper methods

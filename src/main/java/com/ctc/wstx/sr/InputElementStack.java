@@ -927,13 +927,18 @@ public final class InputElementStack
     public final void validateText(TextBuffer tb, boolean lastTextSegment)
         throws XMLStreamException
     {
-        tb.validateText(mValidator, lastTextSegment);
+        // Validator may have been removed ("stopValidatingAgainst()") mid-element
+        if (mValidator != null) {
+            tb.validateText(mValidator, lastTextSegment);
+        }
     }
 
     public final void validateText(String contents, boolean lastTextSegment)
         throws XMLStreamException
     {
-        mValidator.validateText(contents, lastTextSegment);
+        if (mValidator != null) {
+            mValidator.validateText(contents, lastTextSegment);
+        }
     }
 
     /*
