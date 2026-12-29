@@ -38,6 +38,9 @@ Project: woodstox
 #372: Report malformed input in encodings decoded by the JDK (UTF-16 etc.)
   instead of replacing it with U+FFFD
  (contributed by @aizu-m)
+#375: Reject code points above U+EFFFF in XML names (`XmlChars` accepted every high
+  surrogate, so planes 15 and 16 passed as `NameStartChar`/`NameChar`)
+ (contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)
 
