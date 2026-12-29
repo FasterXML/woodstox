@@ -6,6 +6,7 @@ import javax.xml.stream.*;
 
 import com.ctc.wstx.api.ReaderConfig;
 import com.ctc.wstx.api.WstxInputProperties;
+import org.codehaus.stax.test.SimpleResolver;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -134,23 +135,15 @@ public class TestEntityLimits
         // fine with default settings
         XMLInputFactory f = getNewInputFactory();
         setCoalescing(f, true);
-        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(XML));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        assertEquals(160, sr.getElementText().length());
-        sr.close();
+        verifyExpandedLength(f, XML, 160);
 
         // and with a limit comfortably above the expanded size
         f.setProperty(WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH, 1000L);
-        sr = f.createXMLStreamReader(new StringReader(XML));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        assertEquals(160, sr.getElementText().length());
-        sr.close();
+        verifyExpandedLength(f, XML, 160);
 
         // but not with a limit below it
         f.setProperty(WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH, 100L);
-        sr = f.createXMLStreamReader(new StringReader(XML));
+        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(XML));
         assertTokenType(DTD, sr.next());
         assertTokenType(START_ELEMENT, sr.next());
         try {
@@ -173,15 +166,11 @@ public class TestEntityLimits
         final String XML = "<!DOCTYPE root SYSTEM 'ext.dtd'><root>&top;</root>";
 
         // fine with a limit comfortably above the expanded size
-        XMLStreamReader sr = getExtDtdFactory(1000L).createXMLStreamReader(new StringReader(XML));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        assertEquals(160, sr.getElementText().length());
-        sr.close();
+        verifyExpandedLength(getExtDtdFactory(1000L), XML, 160);
 
         // but not with a limit below what reading of the DTD itself expands
         // (200 chars), even though expanding "&top;" in content would be fine (160 chars)
-        sr = getExtDtdFactory(180L).createXMLStreamReader(new StringReader(XML));
+        XMLStreamReader sr = getExtDtdFactory(180L).createXMLStreamReader(new StringReader(XML));
         try {
             while (sr.hasNext()) {
                 sr.next();
@@ -190,6 +179,16 @@ public class TestEntityLimits
         } catch (XMLStreamException e) {
             verifyException(e, "Maximum entity expansion length");
         }
+        sr.close();
+    }
+
+    private void verifyExpandedLength(XMLInputFactory f, String xml, int expLength)
+        throws XMLStreamException
+    {
+        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(xml));
+        assertTokenType(DTD, sr.next());
+        assertTokenType(START_ELEMENT, sr.next());
+        assertEquals(expLength, sr.getElementText().length());
         sr.close();
     }
 
@@ -204,12 +203,7 @@ public class TestEntityLimits
         XMLInputFactory f = getNewInputFactory();
         setCoalescing(f, true);
         setSupportDTD(f, true);
-        f.setProperty(WstxInputProperties.P_DTD_RESOLVER, new XMLResolver() {
-            @Override
-            public Object resolveEntity(String publicID, String systemID, String baseURI, String namespace) {
-                return new StringReader(extDtd);
-            }
-        });
+        f.setProperty(WstxInputProperties.P_DTD_RESOLVER, new SimpleResolver(extDtd));
         f.setProperty(WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH, maxExpansionLength);
         return f;
     }

@@ -897,11 +897,8 @@ public class FullDTDReader
             mCurrInputProcessed += mInputEnd;
             mCurrInputRowStart -= mInputEnd;
             try {
-                int count = input.readInto(this);
+                int count = readFromInput();
                 if (count > 0) {
-                    if (input != mRootInput) {
-                        verifyEntityExpansionLength(count);
-                    }
                     if (mFlattenWriter != null) {
                         mFlattenWriter.setFlattenStart(mInputPtr);
                     }
@@ -956,11 +953,8 @@ public class FullDTDReader
         mCurrInputProcessed += mInputEnd;
         mCurrInputRowStart -= mInputEnd;
         try {
-            int count = mInput.readInto(this);
+            int count = readFromInput();
             if (count > 0) {
-                if (mInput != mRootInput) {
-                    verifyEntityExpansionLength(count);
-                }
                 if (mFlattenWriter != null) {
                     mFlattenWriter.setFlattenStart(mInputPtr);
                 }
@@ -984,10 +978,7 @@ public class FullDTDReader
             mFlattenWriter.flush(mInputBuffer, mInputEnd);
         }
         try {
-            if (mInput.readMore(this, minAmount)) {
-                if (mInput != mRootInput) {
-                    verifyEntityExpansionLength((mInputEnd - mInputPtr) - currAmount);
-                }
+            if (readMoreFromInput(minAmount)) {
                 if (mFlattenWriter != null) {
                     //mFlattenWriter.setFlattenStart(mInputPtr);
                     mFlattenWriter.setFlattenStart(currAmount);
