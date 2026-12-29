@@ -12,18 +12,15 @@ import org.junit.jupiter.api.Test;
  */
 public class TestManyNsBindings extends BaseStreamTest
 {
+    private final static int COUNT = 200;
+
     @Test
     public void testScopingWithManyBindings() throws Exception
     {
-        final int COUNT = 200;
         StringBuilder sb = new StringBuilder("<a:root xmlns:a='urn:outer'");
-        for (int i = 0; i < COUNT; ++i) {
-            sb.append(" xmlns:p").append(i).append("='urn:outer").append(i).append("'");
-        }
+        appendBindings(sb, "urn:outer", 1);
         sb.append("><mid");
-        for (int i = 0; i < COUNT; i += 2) {
-            sb.append(" xmlns:p").append(i).append("='urn:inner").append(i).append("'");
-        }
+        appendBindings(sb, "urn:inner", 2);
         sb.append(" xmlns:a='urn:inner'><a:leaf p0:x='1' p1:y='2'/></mid>");
         sb.append("<a:leaf p0:x='1' p1:y='2'/></a:root>");
 
@@ -51,14 +48,16 @@ public class TestManyNsBindings extends BaseStreamTest
         assertTokenType(END_ELEMENT, sr.next());
         assertTokenType(END_ELEMENT, sr.next());
         sr.close();
+    }
 
-        // and a prefix bound only in a closed scope is no longer bound
-        sb = new StringBuilder("<root");
-        for (int i = 0; i < COUNT; ++i) {
-            sb.append(" xmlns:p").append(i).append("='urn:x").append(i).append("'");
-        }
+    // Prefix bound only in a closed scope is no longer bound
+    @Test
+    public void testUnboundPrefixAfterScopeCloses() throws Exception
+    {
+        StringBuilder sb = new StringBuilder("<root");
+        appendBindings(sb, "urn:x", 1);
         sb.append("><q:a xmlns:q='urn:q'/><q:b/></root>");
-        sr = constructNsStreamReader(sb.toString(), true);
+        XMLStreamReader sr = constructNsStreamReader(sb.toString(), true);
         assertTokenType(START_ELEMENT, sr.next()); // root
         assertTokenType(START_ELEMENT, sr.next()); // q:a
         assertEquals("urn:q", sr.getNamespaceURI());
@@ -68,6 +67,14 @@ public class TestManyNsBindings extends BaseStreamTest
             fail("Should have failed on unbound prefix 'q'");
         } catch (XMLStreamException e) {
             verifyException(e, "Undeclared namespace prefix \"q\"");
+        }
+        sr.close();
+    }
+
+    private static void appendBindings(StringBuilder sb, String uriPrefix, int step)
+    {
+        for (int i = 0; i < COUNT; i += step) {
+            sb.append(" xmlns:p").append(i).append("='").append(uriPrefix).append(i).append("'");
         }
     }
 }

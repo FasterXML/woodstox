@@ -24,7 +24,8 @@ public final class StringVector
     /**
      * Lazily built index from key to position of the last key/value pair
      * with that key, for vectors used as a Map. Dropped (and rebuilt on
-     * demand) if the vector is modified other than one pair at a time.
+     * demand) if the vector is modified other than by whole pairs, or
+     * shrinks well below {@link #MIN_SIZE_FOR_INDEX}.
      */
     private HashMap<String,Integer> mKeyIndex;
 
@@ -147,13 +148,15 @@ public final class StringVector
     }
 
     public void removeLast(int count) {
+        final int newSize = mSize - count;
+        // Lower limit than for building, to avoid repeated rebuilds when
+        // size varies around the threshold
+        if ((count & 1) != 0 || newSize < (MIN_SIZE_FOR_INDEX >> 1)) {
+            mKeyIndex = null;
+        }
         if (mKeyIndex != null) {
-            if ((count & 1) != 0) {
-                mKeyIndex = null;
-            } else {
-                for (int i = mSize-2, end = mSize-count; i >= end; i -= 2) {
-                    unindexPair(i);
-                }
+            for (int i = mSize-2; i >= newSize; i -= 2) {
+                unindexPair(i);
             }
         }
         while (--count >= 0) {
@@ -177,7 +180,7 @@ public final class StringVector
      * matching key, and if so, returns value.
      */
     public String findLastFromMap(String key) {
-        if (mKeyIndex != null || buildKeyIndex()) {
+        if (hasKeyIndex()) {
             Integer ix = mKeyIndex.get(key);
             if (ix == null) {
                 return null;
@@ -198,7 +201,7 @@ public final class StringVector
 
     public String findLastNonInterned(String key)
     {
-        if (mKeyIndex != null || buildKeyIndex()) {
+        if (hasKeyIndex()) {
             Integer ix = mKeyIndex.get(key);
             return (ix == null) ? null : mStrings[ix+1];
         }
@@ -278,13 +281,23 @@ public final class StringVector
     ///////////////////////////////////////////////////////
      */
 
-    private boolean buildKeyIndex() {
+    /**
+     * @return True if index is available (building it if necessary);
+     *   false if entries should be scanned instead
+     */
+    private boolean hasKeyIndex() {
+        if (mKeyIndex != null) {
+            return true;
+        }
         // Only worth it for big vectors; and only valid if used as a Map
         if (mSize < MIN_SIZE_FOR_INDEX || (mSize & 1) != 0) {
             return false;
         }
-        mKeyIndex = new HashMap<String,Integer>();
-        mPrevKeyIndex = new int[mStrings.length >> 1];
+        mKeyIndex = new HashMap<String,Integer>(mSize);
+        // Retained across rebuilds, as it may be much bigger than current size
+        if (mPrevKeyIndex == null) {
+            mPrevKeyIndex = new int[mStrings.length >> 1];
+        }
         for (int i = 0; i < mSize; i += 2) {
             indexPair(i);
         }
@@ -294,9 +307,8 @@ public final class StringVector
     private void indexPair(int index) {
         int pair = index >> 1;
         if (pair >= mPrevKeyIndex.length) {
-            int[] old = mPrevKeyIndex;
-            mPrevKeyIndex = new int[mStrings.length >> 1];
-            System.arraycopy(old, 0, mPrevKeyIndex, 0, old.length);
+            mPrevKeyIndex = DataUtil.growArrayBy(mPrevKeyIndex,
+                    (mStrings.length >> 1) - mPrevKeyIndex.length);
         }
         Integer prev = mKeyIndex.put(mStrings[index], index);
         mPrevKeyIndex[pair] = (prev == null) ? -1 : prev.intValue();

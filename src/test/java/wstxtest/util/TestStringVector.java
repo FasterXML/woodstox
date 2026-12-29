@@ -154,7 +154,14 @@ public class TestStringVector
         List<String> ref = new ArrayList<String>();
 
         for (int round = 0; round < 20000; ++round) {
-            if (ref.size() < 2 || rnd.nextInt(4) != 0) {
+            if ((round % 1000) == 999) {
+                // occasionally shrink enough for the index to be dropped
+                int count = ref.size() - 10;
+                if (count > 0) {
+                    sv.removeLast(count);
+                    ref.subList(10, ref.size()).clear();
+                }
+            } else if (ref.size() < 2 || rnd.nextInt(4) != 0) {
                 String key = keys[rnd.nextInt(keys.length)];
                 String value = (rnd.nextInt(10) == 0) ? null : ("v"+round);
                 sv.addStrings(key, value);

@@ -230,6 +230,8 @@ Aizal Khan (@aizu-m)
  (7.4.0)
 * Contributed #353: Namespace URI not escaped by `StartElement.writeAsEncodedUnicode()`
  (7.4.0)
+* Contributed #364: Avoid quadratic namespace prefix lookup in `StringVector`
+ (7.4.0)
 
 Skrethel (@Skrethel)
 

@@ -23,6 +23,8 @@ Project: woodstox
  (contributed by @aizu-m)
 #358: `URLUtil` replaces any '|' in system ids with ':', not just in `file:///C|` drive form
  (contributed by @winfriedgerlach)
+#364: Avoid quadratic namespace prefix lookup in `StringVector`
+ (contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)
 
