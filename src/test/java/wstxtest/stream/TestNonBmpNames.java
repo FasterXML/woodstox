@@ -4,8 +4,6 @@ import java.io.StringWriter;
 
 import javax.xml.stream.*;
 
-import org.codehaus.stax2.XMLStreamReader2;
-
 import org.junit.jupiter.api.Test;
 
 /**
@@ -29,7 +27,8 @@ public class TestNonBmpNames
     {
         for (String decl : new String[] { "", "<?xml version='1.1'?>" }) {
             for (String cp : new String[] { CP_10000, CP_EFFFF }) {
-                readFully(decl+"<"+cp+" a"+cp+"='1'><?"+cp+" d?></"+cp+">");
+                streamThrough(constructStreamReader(getInputFactory(),
+                        decl+"<"+cp+" a"+cp+"='1'><?"+cp+" d?></"+cp+">"));
             }
         }
     }
@@ -66,9 +65,7 @@ public class TestNonBmpNames
                 sw.writeStartElement("e"+cp);
                 fail("Expected a failure for element name with code point past U+EFFFF");
             } catch (XMLStreamException expected) {
-                assertTrue("Expected message about an illegal name character, got: "
-                        +expected.getMessage(),
-                        expected.getMessage().indexOf("Illegal name character") >= 0);
+                verifyException(expected, "Illegal name character");
             }
         }
     }
@@ -79,19 +76,10 @@ public class TestNonBmpNames
     ///////////////////////////////////////////////////////////
      */
 
-    private void readFully(String xml) throws XMLStreamException
-    {
-        XMLStreamReader2 sr = constructStreamReader(getInputFactory(), xml);
-        while (sr.hasNext()) {
-            sr.next();
-        }
-        sr.close();
-    }
-
     private void expectFailure(String xml) throws XMLStreamException
     {
         try {
-            readFully(xml);
+            streamThrough(constructStreamReader(getInputFactory(), xml));
         } catch (XMLStreamException expected) {
             return;
         }

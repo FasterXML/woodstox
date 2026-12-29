@@ -97,11 +97,7 @@ public class TestXmlChars
         assertFalse(WstxInputData.isNameStartChar((char) 0xB7, true, true));
     }
 
-    // The supplementary part of NameStartChar/NameChar stops at
-    // [#x10000-#xEFFFF] in both XML 1.0 (5th ed) and XML 1.1, so code points
-    // from U+F0000 up (planes 15 and 16) are not name chars. Since names are
-    // classified one UTF-16 code unit at a time, that is the high surrogate
-    // range 0xDB80 - 0xDBFF; 0xD800 - 0xDB7F covers U+10000 - U+EFFFF.
+    // #375: names stop at U+EFFFF, so high surrogates 0xDB80 - 0xDBFF are illegal
     @Test
     public void testSupplementaryNameChars()
     {
