@@ -500,26 +500,7 @@ public class TestContentValidation
     public void testNonCharsRejectedInEscapableContent()
         throws XMLStreamException
     {
-        for (int c = 0xFFFE; c <= 0xFFFF; ++c) {
-            for (int i = 0; i <= 2; ++i) {
-                XMLOutputFactory2 f = getFactory(i, true, false);
-                for (int enc = 0; enc <= 3; ++enc) {
-                    for (int kind = 0; kind < ESCAPABLE_KINDS; ++kind) {
-                        XMLStreamWriter2 sw = createWriter(f, enc, null);
-                        sw.writeStartDocument();
-                        sw.writeStartElement("root");
-                        try {
-                            writeEscapable(sw, kind, "x" + ((char) c) + "y");
-                            fail("Expected an XMLStreamException for U+"
-                                    +Integer.toHexString(c).toUpperCase()
-                                    +" in escapable content (type "+i+", enc "+enc+", kind "+kind+")");
-                        } catch (XMLStreamException sex) {
-                            // good
-                        }
-                    }
-                }
-            }
-        }
+        verifyNonCharsRejected(true, 3, ESCAPABLE_KINDS);
     }
 
     /**
@@ -532,26 +513,8 @@ public class TestContentValidation
     public void testNonCharsRejectedInUnescapableContent()
         throws XMLStreamException
     {
-        for (int c = 0xFFFE; c <= 0xFFFF; ++c) {
-            for (int i = 0; i <= 2; ++i) {
-                XMLOutputFactory2 f = getFactory(i, true, false);
-                for (int enc = 0; enc <= 1; ++enc) { // StringWriter, UTF-8
-                    for (int kind = 0; kind < 4; ++kind) { // comment, CDATA x2, PI
-                        XMLStreamWriter2 sw = createWriter(f, enc, null);
-                        sw.writeStartDocument();
-                        sw.writeStartElement("root");
-                        try {
-                            writeUnescapable(sw, kind, "x" + ((char) c) + "y");
-                            fail("Expected an XMLStreamException for U+"
-                                    +Integer.toHexString(c).toUpperCase()
-                                    +" in unescapable content (type "+i+", enc "+enc+", kind "+kind+")");
-                        } catch (XMLStreamException sex) {
-                            // good
-                        }
-                    }
-                }
-            }
-        }
+        // encodings: StringWriter, UTF-8; kinds: comment, CDATA x2, PI
+        verifyNonCharsRejected(false, 1, 4);
     }
 
     /**
@@ -581,9 +544,7 @@ public class TestContentValidation
             sw.writeEndDocument();
             sw.close();
 
-            String doc = (enc == 0) ? strw.toString()
-                    : new String(bos.toByteArray(), encodingFor(enc));
-            XMLStreamReader sr = getReader(doc);
+            XMLStreamReader sr = getReader(outputAsString(enc, strw, bos));
             assertTokenType(START_ELEMENT, sr.next());
             assertEquals("x?y", sr.getAttributeValue(0));
             assertTokenType(CHARACTERS, sr.next());
@@ -616,9 +577,7 @@ public class TestContentValidation
             sw.writeEndDocument();
             sw.close();
 
-            String doc = (enc == 0) ? strw.toString()
-                    : new String(bos.toByteArray(), encodingFor(enc));
-            XMLStreamReader sr = getReader(doc);
+            XMLStreamReader sr = getReader(outputAsString(enc, strw, bos));
             assertTokenType(START_ELEMENT, sr.next());
             assertTokenType(CHARACTERS, sr.next());
             assertEquals("a\uFDD0b\uD83F\uDFFEc", getAndVerifyText(sr));
@@ -630,6 +589,43 @@ public class TestContentValidation
 // Internal methods
 ////////////////////////////////////////////////////
 */
+
+    private void verifyNonCharsRejected(boolean escapable, int maxEnc, int kinds)
+        throws XMLStreamException
+    {
+        for (int c = 0xFFFE; c <= 0xFFFF; ++c) {
+            String content = "x" + ((char) c) + "y";
+            for (int i = 0; i <= 2; ++i) {
+                XMLOutputFactory2 f = getFactory(i, true, false);
+                for (int enc = 0; enc <= maxEnc; ++enc) {
+                    for (int kind = 0; kind < kinds; ++kind) {
+                        XMLStreamWriter2 sw = createWriter(f, enc, null);
+                        sw.writeStartDocument();
+                        sw.writeStartElement("root");
+                        try {
+                            if (escapable) {
+                                writeEscapable(sw, kind, content);
+                            } else {
+                                writeUnescapable(sw, kind, content);
+                            }
+                            fail("Expected an XMLStreamException for U+"
+                                    +Integer.toHexString(c).toUpperCase()
+                                    +" (escapable? "+escapable+", type "+i+", enc "+enc+", kind "+kind+")");
+                        } catch (XMLStreamException sex) {
+                            // good
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private String outputAsString(int enc, StringWriter strw, ByteArrayOutputStream bos)
+        throws IOException
+    {
+        return (enc == 0) ? strw.toString()
+                : new String(bos.toByteArray(), encodingFor(enc));
+    }
 
     /**
      * Writes given content as one of the content types that escape illegal
