@@ -421,25 +421,13 @@ public final class InputElementStack
                     // note: for namespaces, prefix is stored as local name
                     String prefix = ns.mLocalName;
 
-                    /* 18-Jul-2004, TSa: Need to check that 'xml' and 'xmlns'
-                     *   prefixes are not re-defined (and 'xmlns' not even
-                     *   defined to its correct ns).
+                    checkReservedNsBinding(prefix, nsUri);
+
+                    /* 09-Feb-2006, TSa: Hmmh. Now, should explicit xml
+                     *   declaration be visible to the app? SAX API
+                     *   seem to ignore it.
                      */
-                    if (prefix == "xmlns") {
-                        // xmlns can never be declared, even to its correct URI
-                        mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XMLNS);
-                    } else if (prefix == "xml") {
-                        // whereas xml is ok, as long as it's same URI:
-                        if (!XMLConstants.XML_NS_URI.equals(nsUri)) {
-                            mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XML,
-                                                      nsUri, null);
-                        }
-                        /* 09-Feb-2006, TSa: Hmmh. Now, should this explicit
-                         *   xml declaration be visible to the app? SAX API
-                         *   seem to ignore it.
-                         */
-                        //mNamespaces.addStrings(prefix, nsUri);
-                    } else { // ok, valid prefix, so far
+                    if (prefix != "xml") {
                         /* 17-Mar-2006, TSa: Unbinding default NS needs to
                          *    result in null being added:
                          */
@@ -451,23 +439,7 @@ public final class InputElementStack
                             mCurrElement.mDefaultNsURI = nsUri;
                         }
 
-                        /* But then let's ensure that URIs matching xml
-                         * and xmlns are not being bound to anything else
-                         */
-                        if (internNsUris) { // identity comparison is ok:
-                            if (nsUri == XMLConstants.XML_NS_URI) {
-                                mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XML_URI, prefix, null);
-                            } else if (nsUri == XMLConstants.XMLNS_ATTRIBUTE_NS_URI) {
-                                mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XMLNS_URI);
-                            }
-                        } else { // need to check equals()
-                            if (nsUri.equals(XMLConstants.XML_NS_URI)) {
-                                mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XML_URI, prefix, null);
-                            } else if (nsUri.equals(XMLConstants.XMLNS_ATTRIBUTE_NS_URI)) {
-                                mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XMLNS_URI);
-                            }
-                        }
-                        /* and at any rate, binding needs to be added, to
+                        /* At any rate, binding needs to be added, to
                          * be visible to the app (including def ns):
                          */
                         mNamespaces.addStrings(prefix, nsUri);
@@ -881,6 +853,15 @@ public final class InputElementStack
                 return true;
             }
         }
+        // [woodstox-core#350]: explicit "xml" declaration is not added in mNamespaces
+        // (see resolveAndValidateElement()) but must still override the default
+        if (internedPrefix == "xml") {
+            for (int i = 0, len = mAttrCollector.getNsCount(); i < len; ++i) {
+                if (mAttrCollector.getNsPrefix(i) == internedPrefix) {
+                    return true;
+                }
+            }
+        }
         return false;
     }
 
@@ -889,7 +870,7 @@ public final class InputElementStack
      * this point we can trust it to only call this method with somewhat
      * valid arguments (no dups etc).
      */
-    public void addNsBinding(String prefix, String uri)
+    public void addNsBinding(String prefix, String uri) throws XMLStreamException
     {
         // Unbind? (xml 1.1...)
         if ((uri == null) || (uri.length() == 0)) {
@@ -901,7 +882,40 @@ public final class InputElementStack
             prefix = null;
             mCurrElement.mDefaultNsURI = uri;
         }
-        mNamespaces.addStrings(prefix, uri);
+        checkReservedNsBinding(prefix, uri);
+        // As with explicit declarations, valid "xml" declaration is not exposed
+        if (!"xml".equals(prefix)) {
+            mNamespaces.addStrings(prefix, uri);
+        }
+    }
+
+    /**
+     * Method that verifies that a namespace declaration, either explicit or from
+     * DTD attribute default ([woodstox-core#350]), does not violate constraints for
+     * reserved prefixes and URIs (Namespaces in XML 1.0/1.1 #3).
+     */
+    private void checkReservedNsBinding(String prefix, String uri) throws XMLStreamException
+    {
+        // Error messages are only formatted if given non-null argument(s)
+        if (prefix == null) {
+            prefix = "";
+        }
+        if (uri == null) {
+            uri = "";
+        }
+        if ("xmlns".equals(prefix)) {
+            // xmlns can never be declared, even to its correct URI
+            mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XMLNS);
+        } else if ("xml".equals(prefix)) {
+            // whereas xml is ok, as long as it's same URI:
+            if (!XMLConstants.XML_NS_URI.equals(uri)) {
+                mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XML, uri, null);
+            }
+        } else if (XMLConstants.XML_NS_URI.equals(uri)) {
+            mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XML_URI, prefix, null);
+        } else if (XMLConstants.XMLNS_ATTRIBUTE_NS_URI.equals(uri)) {
+            mReporter.throwParseError(ErrorConsts.ERR_NS_REDECL_XMLNS_URI, prefix, null);
+        }
     }
 
     /*
