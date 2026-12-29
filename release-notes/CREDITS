@@ -154,6 +154,8 @@ Winfried Gerlach (@winfriedgerlach)
  (7.4.0)
 * Contributed #344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
  (7.4.0)
+* Contributed #358: `URLUtil` replaces any '|' in system ids with ':', not just in `file:///C|` drive form
+ (7.4.0)
 
 Dennis Sosnoski (@dsosnoski)
 
