@@ -8,9 +8,20 @@ public final class URLUtil
 {
     /**
      * While URIs that contain pipe are wrong, we'll work around that
-     * for [WSTX-275].
+     * for [WSTX-275]: but only when used in place of colon after Windows
+     * drive letter at the beginning of path: {@code file:///C|/} (with any
+     * number of slashes, and optional "localhost" and "jar:" prefix)
+     * or {@code /C|/}.
      */
-    private final static Pattern URI_WINDOWS_FILE_PATTERN = Pattern.compile("^file:///\\p{Alpha}|.*$");
+    private static final Pattern WINDOWS_DRIVE_PATTERN = Pattern.compile(
+            "^((jar:)?file:(//localhost(?=/))?/*|/+)[a-z]\\|([/\\\\].*)?$", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Same as {@link #WINDOWS_DRIVE_PATTERN} but for plain Windows paths
+     * ({@code C|/}). Only to be used when there is no context to resolve
+     * against: otherwise result would be taken to have "C" as the protocol.
+     */
+    private static final Pattern WINDOWS_PATH_PATTERN = Pattern.compile("^\\p{Alpha}\\|[/\\\\].*$");
 
     private URLUtil() { }
 
@@ -23,7 +34,7 @@ public final class URLUtil
     public static URL urlFromSystemId(String sysId) throws IOException
     {
         try {
-	    sysId = cleanSystemId(sysId);
+            sysId = cleanStandaloneSystemId(sysId);
             /* Ok, does it look like a full URL? For one, you need a colon. Also,
              * to reduce likelihood of collision with Windows paths, let's only
              * accept it if there are 3 preceding other chars...
@@ -67,20 +78,15 @@ public final class URLUtil
     /**
      * @since 4.1
      */
-    public static URI uriFromSystemId(final String sysId) throws IOException
+    public static URI uriFromSystemId(String sysId) throws IOException
     {
         // as per [WSTX-275]
         // note: mostly a copy of matching method above, but with URI instead of URL
         try {
-            if (sysId.indexOf('|', 0) > 0) {
-                if (URI_WINDOWS_FILE_PATTERN.matcher(sysId).matches()) {
-                    return new URI(sysId.replace('|', ':'));
-                }
-            }
-
+            sysId = cleanStandaloneSystemId(sysId);
             final int ix = sysId.indexOf(':', 0);
             if (ix >= 3 && ix <= 8) {
-                return new URI(sysId);
+                return new URI(escapePipes(sysId));
             }
             String absPath = new java.io.File(sysId).getAbsolutePath();
             final char sep = File.separatorChar;
@@ -97,6 +103,23 @@ public final class URLUtil
         }
     }
     
+    /**
+     * @since 7.4
+     */
+    public static URI uriFromSystemId(String sysId, URL ctxt) throws IOException
+    {
+        if (ctxt == null) {
+            return uriFromSystemId(sysId);
+        }
+        URL url = urlFromSystemId(sysId, ctxt);
+        try {
+            return new URI(escapePipes(url.toExternalForm()));
+        } catch (URISyntaxException e) {
+            throwIOException(e, sysId);
+            return null; // never gets here
+        }
+    }
+
     public static URL urlFromSystemId(String sysId, URL ctxt)
         throws IOException
     {
@@ -197,13 +220,36 @@ public final class URLUtil
 
     private static String cleanSystemId(final String sysId)
     {
-        int ix = sysId.indexOf('|');
-        if (ix > 0 && URI_WINDOWS_FILE_PATTERN.matcher(sysId).matches()) {
-            StringBuilder sb = new StringBuilder(sysId);
-            sb.setCharAt(ix, ':');
-            return sb.toString();
+        if (sysId.indexOf('|') > 0 && WINDOWS_DRIVE_PATTERN.matcher(sysId).matches()) {
+            return replaceDrivePipe(sysId);
         }
         return sysId;
+    }
+
+    // For system ids that are not resolved against a context
+    private static String cleanStandaloneSystemId(final String sysId)
+    {
+        if (sysId.indexOf('|') == 1 && WINDOWS_PATH_PATTERN.matcher(sysId).matches()) {
+            return replaceDrivePipe(sysId);
+        }
+        final String cleaned = cleanSystemId(sysId);
+        // Multiple leading slashes would make "///C:/" look like it had a protocol
+        if (cleaned != sysId && cleaned.startsWith("//")) {
+            return cleaned.replaceFirst("^/+", "/");
+        }
+        return cleaned;
+    }
+
+    // Drive separator is always the first pipe; others need to be retained
+    private static String replaceDrivePipe(final String sysId)
+    {
+        return sysId.replaceFirst("\\|", ":");
+    }
+
+    // URL accepts pipes, URI does not
+    private static String escapePipes(final String uri)
+    {
+        return (uri.indexOf('|') < 0) ? uri : uri.replace("|", "%7C");
     }
 
     /**
