@@ -1071,6 +1071,9 @@ public final class TextBuffer
 
     public char[] getCurrentSegment()
     {
+        // Caller may modify contents: cached String/array would no longer match
+        mResultString = null;
+        mResultArray = null;
         /* Since the intention of the caller is to directly add stuff into
          * buffers, we should NOT have anything in shared buffer... ie. may
          * need to unshare contents.

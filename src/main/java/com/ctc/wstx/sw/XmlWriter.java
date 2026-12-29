@@ -591,6 +591,23 @@ public abstract class XmlWriter
         throwOutputError(msg);
     }
 
+    /**
+     * Method for choosing the quote character to delimit a DOCTYPE system id with.
+     * A SystemLiteral has no escaping, so the delimiter must be a quote character
+     * the id does not contain; an id containing both can not be written at all.
+     */
+    protected final char quoteCharForSystemId(String systemId)
+        throws XMLStreamException
+    {
+        if (systemId.indexOf('"') < 0) {
+            return '"';
+        }
+        if (systemId.indexOf('\'') >= 0) {
+            throwOutputError("Can not write DOCTYPE with system id containing both single and double quotes: \""+systemId+"\"");
+        }
+        return '\'';
+    }
+
     protected void throwOutputError(String msg)
         throws XMLStreamException
     {
@@ -608,6 +625,19 @@ public abstract class XmlWriter
         throws XMLStreamException
     {
         throwOutputError(MessageFormat.format(format, new Object[] { arg }));
+    }
+
+    /**
+     * @return True for U+FFFE and U+FFFF, which production [2] Char excludes
+     *   in both XML 1.0 and 1.1: they can be included neither literally nor
+     *   as character references ([woodstox#352]).
+     *
+     * @since 7.4
+     */
+    protected static boolean isNonXmlChar(int c)
+    {
+        // Range check since JIT can drop upper bound for `char` arguments
+        return c >= 0xFFFE && c <= 0xFFFF;
     }
 
     /**
