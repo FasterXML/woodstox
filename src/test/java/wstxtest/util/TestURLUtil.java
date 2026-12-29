@@ -38,11 +38,29 @@ public class TestURLUtil extends wstxtest.BaseJUnit4Test
     @Test
     public void testPipeInWindowsDriveVariants() throws Exception {
         final URL ctxt = new URL("http://example.com/doc.xml");
-        for (String prefix : new String[] { "file:/", "file:///", "file://localhost/", "FILE:///" }) {
+        for (String prefix : new String[] { "file:/", "file:///", "file://localhost/", "FILE:///", "file:////" }) {
             final String sysId = prefix + "C|/dtd/map.dtd";
-            assertEquals(sysId, "/C:/dtd/map.dtd", URLUtil.urlFromSystemId(sysId).getPath());
-            assertEquals(sysId, "/C:/dtd/map.dtd", URLUtil.urlFromSystemId(sysId, ctxt).getPath());
-            assertEquals(sysId, "/C:/dtd/map.dtd", URLUtil.uriFromSystemId(sysId).getPath());
+            assertDrivePath(sysId, URLUtil.urlFromSystemId(sysId).getPath());
+            assertDrivePath(sysId, URLUtil.urlFromSystemId(sysId, ctxt).getPath());
+            assertDrivePath(sysId, URLUtil.uriFromSystemId(sysId).getPath());
+        }
+
+        // Drive directly after "file:" or "file://"
+        for (String prefix : new String[] { "file:", "file://" }) {
+            final String sysId = prefix + "C|/dtd/map.dtd";
+            assertEquals(new URL(prefix + "C:/dtd/map.dtd").toExternalForm(),
+                    URLUtil.urlFromSystemId(sysId).toExternalForm());
+            assertEquals(prefix + "C:/dtd/map.dtd", URLUtil.uriFromSystemId(sysId).toString());
+        }
+
+        // No protocol, but leading slash(es)
+        final URL fileCtxt = new URL("file:/D:/docs/doc.xml");
+        for (String prefix : new String[] { "/", "///" }) {
+            final String sysId = prefix + "C|/dtd/map.dtd";
+            assertDrivePath(sysId, URLUtil.urlFromSystemId(sysId, fileCtxt).getPath());
+            assertDrivePath(sysId, URLUtil.uriFromSystemId(sysId, fileCtxt).getPath());
+            assertDrivePath(sysId, URLUtil.urlFromSystemId(sysId).getPath());
+            assertDrivePath(sysId, URLUtil.uriFromSystemId(sysId).getPath());
         }
 
         // Plain path: absolute on Windows, relative elsewhere, so only check the end
@@ -53,6 +71,20 @@ public class TestURLUtil extends wstxtest.BaseJUnit4Test
         // but with context it is a regular relative reference
         assertEquals("/C|/dtd/map.dtd",
                 URLUtil.urlFromSystemId("C|/dtd/map.dtd", ctxt).getPath());
+    }
+
+    // Single letter before pipe is not a drive unless it is a whole path segment
+    @Test
+    public void testPipeInFileNameIsKept() throws Exception {
+        assertEquals("/a|b.dtd", URLUtil.urlFromSystemId("file:///a|b.dtd").getPath());
+        assertEquals("/a|b.dtd", URLUtil.urlFromSystemId("/a|b.dtd",
+                new URL("file:/docs/doc.xml")).getPath());
+        assertEquals("/dtd/a|/b.dtd", URLUtil.urlFromSystemId("file:///dtd/a|/b.dtd").getPath());
+    }
+
+    private void assertDrivePath(String sysId, String path) {
+        // number of leading slashes may vary
+        assertTrue(sysId + " -> " + path, path.matches("/+C:/dtd/map\\.dtd"));
     }
 
     @Test

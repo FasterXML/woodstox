@@ -9,14 +9,14 @@ public final class URLUtil
     /**
      * While URIs that contain pipe are wrong, we'll work around that
      * for [WSTX-275]: but only when used in place of colon after Windows
-     * drive letter ({@code file:///C|/}, {@code file:/C|/},
-     * {@code file://localhost/C|/}).
+     * drive letter at the beginning of path: {@code file:///C|/} (with any
+     * number of slashes, and optional "localhost") or {@code /C|/}.
      */
-    private static final Pattern URI_WINDOWS_FILE_PATTERN = Pattern.compile(
-            "^file:(//(localhost)?)?/\\p{Alpha}\\|.*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern WINDOWS_DRIVE_PATTERN = Pattern.compile(
+            "^(file:(//localhost(?=/))?/*|/+)[a-z]\\|([/\\\\].*)?$", Pattern.CASE_INSENSITIVE);
 
     /**
-     * Same as {@link #URI_WINDOWS_FILE_PATTERN} but for plain Windows paths
+     * Same as {@link #WINDOWS_DRIVE_PATTERN} but for plain Windows paths
      * ({@code C|/}). Only to be used when there is no context to resolve
      * against: otherwise result would be taken to have "C" as the protocol.
      */
@@ -219,7 +219,7 @@ public final class URLUtil
 
     private static String cleanSystemId(final String sysId)
     {
-        if (sysId.indexOf('|') > 0 && URI_WINDOWS_FILE_PATTERN.matcher(sysId).matches()) {
+        if (sysId.indexOf('|') > 0 && WINDOWS_DRIVE_PATTERN.matcher(sysId).matches()) {
             return replaceDrivePipe(sysId);
         }
         return sysId;
@@ -231,7 +231,12 @@ public final class URLUtil
         if (sysId.indexOf('|') == 1 && WINDOWS_PATH_PATTERN.matcher(sysId).matches()) {
             return replaceDrivePipe(sysId);
         }
-        return cleanSystemId(sysId);
+        final String cleaned = cleanSystemId(sysId);
+        // Multiple leading slashes would make "///C:/" look like it had a protocol
+        if (cleaned != sysId && cleaned.startsWith("//")) {
+            return cleaned.replaceFirst("^/+", "/");
+        }
+        return cleaned;
     }
 
     // Drive separator is always the first pipe; others need to be retained
