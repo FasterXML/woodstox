@@ -239,6 +239,8 @@ Aizal Khan (@aizu-m)
  (7.4.0)
 * Contributed #372: Report malformed input in encodings decoded by the JDK (UTF-16 etc.)
  (7.4.0)
+* Contributed #375: Reject code points above U+EFFFF in XML names
+ (7.4.0)
 
 Skrethel (@Skrethel)
 
