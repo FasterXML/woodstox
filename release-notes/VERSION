@@ -16,6 +16,7 @@ Project: woodstox
   (and reject one containing both quote characters)
  (contributed by @aizu-m)
 #347: Deny external DTD access when `FEATURE_SECURE_PROCESSING` is enabled
+  (also support `XMLConstants.ACCESS_EXTERNAL_DTD` property via SAX parser)
  (contributed by @aizu-m)
 #350: DTD-defaulted `xmlns` declarations bypass reserved prefix/URI constraints
   (also fix unformatted "{0}" in related error messages; and do not expose

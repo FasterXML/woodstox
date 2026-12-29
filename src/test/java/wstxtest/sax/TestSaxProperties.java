@@ -7,6 +7,7 @@ import javax.xml.parsers.SAXParser;
 
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
+import org.xml.sax.SAXNotSupportedException;
 import org.xml.sax.XMLReader;
 
 import com.ctc.wstx.sax.WstxSAXParserFactory;
@@ -163,6 +164,50 @@ public class TestSaxProperties extends BaseWstxTest
             f.newSAXParser().parse(new InputSource(new StringReader(docWithExternalSubset())),
                     new MyHandler());
             fail("Should not fetch external DTD subset with secure processing enabled");
+        } catch (SAXException e) {
+            verifyException(e, "not allowed");
+            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
+        }
+    }
+
+    // ... but access may be re-allowed with the standard JAXP property
+    @Test
+    public void testSecureProcessingAllowsExplicitExternalDtdAccess() throws Exception
+    {
+        WstxSAXParserFactory f = new WstxSAXParserFactory();
+        f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        SAXParser sp = f.newSAXParser();
+        assertEquals("", sp.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+
+        sp.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "file");
+        assertEquals("file", sp.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+
+        MyHandler h = new MyHandler();
+        sp.parse(new InputSource(new StringReader(docWithExternalSubset())), h);
+        assertEquals("Should have defaulted attribute from external subset", 1, h._attrs);
+    }
+
+    // Property may also be used on its own, via XMLReader
+    @Test
+    public void testAccessExternalDtdXmlReader() throws Exception
+    {
+        XMLReader r = new WstxSAXParserFactory().newSAXParser().getXMLReader();
+        assertEquals("all", r.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+
+        for (Object invalid : new Object[] { null, Boolean.TRUE }) {
+            try {
+                r.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, invalid);
+                fail("Should not accept value: "+invalid);
+            } catch (SAXNotSupportedException e) {
+                verifyException(e, "expected String value");
+            }
+        }
+
+        r.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        r.setContentHandler(new MyHandler());
+        try {
+            r.parse(new InputSource(new StringReader(docWithExternalSubset())));
+            fail("Should not fetch external DTD subset");
         } catch (SAXException e) {
             verifyException(e, "not allowed");
             verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);

@@ -310,6 +310,8 @@ public class WstxSAXParser
             return mLexicalHandler;
         } else if (prop == SAXProperty.XML_STRING) {
             return null;
+        } else if (XMLConstants.ACCESS_EXTERNAL_DTD.equals(name)) {
+            return mConfig.getAccessExternalDTD();
         }
 
         throw new SAXNotRecognizedException("Property '"+name+"' not recognized");
@@ -332,6 +334,14 @@ public class WstxSAXParser
             return;
         } else if (prop == SAXProperty.XML_STRING) {
             ; // read-only
+        } else if (XMLConstants.ACCESS_EXTERNAL_DTD.equals(name)) {
+            if (!(value instanceof String)) {
+                throw new SAXNotSupportedException("Invalid value type ("
+                        + ((value == null) ? "null" : value.getClass().getName())
+                        + ") for property '"+name+"': expected String value");
+            }
+            mConfig.setAccessExternalDTD((String) value);
+            return;
         } else {
             throw new SAXNotRecognizedException("Property '"+name+"' not recognized");
         }
