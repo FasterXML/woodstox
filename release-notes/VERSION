@@ -21,6 +21,8 @@ Project: woodstox
  (contributed by @aizu-m)
 #353: Namespace URI not escaped by `StartElement.writeAsEncodedUnicode()`
  (contributed by @aizu-m)
+#358: `URLUtil` replaces any '|' in system ids with ':', not just in `file:///C|` drive form
+ (contributed by @winfriedgerlach)
 #361: Add `WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH` to limit total length
   of entity expansion (default: 50,000,000 characters)
  (contributed by @yawkat)
