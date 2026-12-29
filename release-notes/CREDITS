@@ -230,6 +230,8 @@ Aizal Khan (@aizu-m)
  (7.4.0)
 * Contributed #353: Namespace URI not escaped by `StartElement.writeAsEncodedUnicode()`
  (7.4.0)
+* Contributed #367: Validate all text coalesced by `getElementText()` and typed accessors
+ (7.4.0)
 
 Skrethel (@Skrethel)
 

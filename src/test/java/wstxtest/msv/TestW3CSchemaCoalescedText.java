@@ -52,12 +52,7 @@ public class TestW3CSchemaCoalescedText
     {
         XMLValidationSchema schema = parseW3CSchema(SCHEMA_INT);
         assertEquals("123", getElementText(schema, "<v>1<![CDATA[2]]>3</v>"));
-        verifyInvalid(schema, "<v>12<![CDATA[abc]]></v>", "\"int\" type", new TextAccess() {
-            @Override
-            public void read(XMLStreamReader2 sr) throws XMLStreamException {
-                sr.getElementText();
-            }
-        });
+        verifyInvalid(schema, "<v>12<![CDATA[abc]]></v>", "\"int\" type", XMLStreamReader2::getElementText);
     }
 
     @Test
@@ -66,12 +61,7 @@ public class TestW3CSchemaCoalescedText
         XMLValidationSchema schema = parseW3CSchema(SCHEMA_DIGITS);
         String digits = repeat('1', 1000);
         assertEquals(digits, getElementText(schema, "<v>"+digits+"</v>"));
-        verifyInvalid(schema, "<v>"+digits+"abc</v>", "regular expression", new TextAccess() {
-            @Override
-            public void read(XMLStreamReader2 sr) throws XMLStreamException {
-                sr.getElementText();
-            }
-        });
+        verifyInvalid(schema, "<v>"+digits+"abc</v>", "regular expression", XMLStreamReader2::getElementText);
     }
 
     // Text copied off the input buffer before validation must not hide CDATA
@@ -81,41 +71,29 @@ public class TestW3CSchemaCoalescedText
     {
         XMLValidationSchema schema = parseW3CSchema(SCHEMA_DIGITS);
         assertEquals("1\n23", getElementText(schema, "<v>1\r\n2<![CDATA[3]]></v>"));
-        verifyInvalid(schema, "<v>1\r\n2<![CDATA[x]]></v>", "regular expression", new TextAccess() {
-            @Override
-            public void read(XMLStreamReader2 sr) throws XMLStreamException {
-                sr.getElementText();
-            }
-        });
+        verifyInvalid(schema, "<v>1\r\n2<![CDATA[x]]></v>", "regular expression", XMLStreamReader2::getElementText);
     }
 
     @Test
     public void testGetElementAsIntWithLongText() throws Exception
     {
         XMLValidationSchema schema = parseW3CSchema(SCHEMA_MAX_100);
-        TextAccess asInt = new TextAccess() {
-            @Override
-            public void read(XMLStreamReader2 sr) throws XMLStreamException {
-                sr.getElementAsInt();
-            }
-        };
         XMLStreamReader2 sr = startReader(schema, "<v>"+ZEROS+"50</v>");
         assertEquals(50, sr.getElementAsInt());
-        verifyInvalid(schema, "<v>"+ZEROS+"50000</v>", "out of the range", asInt);
+        verifyInvalid(schema, "<v>"+ZEROS+"50000</v>", "out of the range",
+                XMLStreamReader2::getElementAsInt);
         // first segment complete, rest coalesced after the comment
-        verifyInvalid(schema, "<v>0<!--x-->"+ZEROS+"50000</v>", "out of the range", asInt);
+        verifyInvalid(schema, "<v>0<!--x-->"+ZEROS+"50000</v>", "out of the range",
+                XMLStreamReader2::getElementAsInt);
     }
 
     @Test
     public void testReadElementAsIntArrayWithLongText() throws Exception
     {
         XMLValidationSchema schema = parseW3CSchema(SCHEMA_LIST_MAX_100);
-        verifyInvalid(schema, "<v>1 "+ZEROS+"500</v>", "out of the range", new TextAccess() {
-            @Override
-            public void read(XMLStreamReader2 sr) throws XMLStreamException {
-                int[] result = new int[10];
-                while (sr.readElementAsIntArray(result, 0, result.length) > 0) { }
-            }
+        verifyInvalid(schema, "<v>1 "+ZEROS+"500</v>", "out of the range", sr -> {
+            int[] result = new int[10];
+            while (sr.readElementAsIntArray(result, 0, result.length) > 0) { }
         });
     }
 
@@ -125,6 +103,7 @@ public class TestW3CSchemaCoalescedText
     ///////////////////////////////////////////////////////////////////////
      */
 
+    @FunctionalInterface
     interface TextAccess {
         void read(XMLStreamReader2 sr) throws XMLStreamException;
     }
@@ -161,10 +140,7 @@ public class TestW3CSchemaCoalescedText
             }
             fail("Expected validation exception for: "+xml.substring(0, Math.min(40, xml.length())));
         } catch (XMLValidationException vex) {
-            String msg = String.valueOf(vex.getMessage());
-            if (!msg.contains(failPhrase)) {
-                fail("Expected validation exception containing '"+failPhrase+"', got: "+msg);
-            }
+            verifyException(vex, failPhrase);
         }
         sr.close();
     }
