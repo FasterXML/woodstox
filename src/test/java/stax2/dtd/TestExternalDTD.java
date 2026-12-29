@@ -222,18 +222,7 @@ public class TestExternalDTD
         XMLInputFactory2 f = getFactory();
         f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
 
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
-        try {
-            while (sr.hasNext()) {
-                sr.next();
-            }
-            fail("Expected external DTD access to be denied");
-        } catch (XMLStreamException e) {
-            verifyException(e, DTD1);
-            verifyException(e, "not allowed");
-            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
-        }
+        verifyExternalDtdDenied(f);
     }
 
     @Test
@@ -243,13 +232,7 @@ public class TestExternalDTD
         XMLInputFactory2 f = getFactory();
         f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, " \nfile\t ");
 
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        assertTokenType(CHARACTERS, sr.next());
-        assertEquals(SIMPLE_EXT_ENTITY_TEXT, getAndVerifyText(sr));
-        assertTokenType(END_ELEMENT, sr.next());
+        verifyExternalDtdRead(f);
     }
 
     // Allow-list contains a different protocol than the URL Woodstox is
@@ -261,18 +244,7 @@ public class TestExternalDTD
         XMLInputFactory2 f = getFactory();
         f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "http");
 
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
-        try {
-            while (sr.hasNext()) {
-                sr.next();
-            }
-            fail("Expected external DTD access to be denied for protocol-mismatch allow-list");
-        } catch (XMLStreamException e) {
-            verifyException(e, DTD1);
-            verifyException(e, "not allowed");
-            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
-        }
+        verifyExternalDtdDenied(f);
     }
 
     // Allow-list tokens are case-insensitive vs. URL protocols.
@@ -283,13 +255,7 @@ public class TestExternalDTD
         XMLInputFactory2 f = getFactory();
         f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "FILE");
 
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        assertTokenType(CHARACTERS, sr.next());
-        assertEquals(SIMPLE_EXT_ENTITY_TEXT, getAndVerifyText(sr));
-        assertTokenType(END_ELEMENT, sr.next());
+        verifyExternalDtdRead(f);
     }
 
     // The "all" token short-circuits regardless of other entries in the list.
@@ -300,13 +266,7 @@ public class TestExternalDTD
         XMLInputFactory2 f = getFactory();
         f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "bogus, all");
 
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        assertTokenType(CHARACTERS, sr.next());
-        assertEquals(SIMPLE_EXT_ENTITY_TEXT, getAndVerifyText(sr));
-        assertTokenType(END_ELEMENT, sr.next());
+        verifyExternalDtdRead(f);
     }
 
     // Enabling FEATURE_SECURE_PROCESSING restricts external DTD access
@@ -320,18 +280,7 @@ public class TestExternalDTD
         f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
         assertEquals("", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
 
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
-        try {
-            while (sr.hasNext()) {
-                sr.next();
-            }
-            fail("Expected external DTD access to be denied with secure processing enabled");
-        } catch (XMLStreamException e) {
-            verifyException(e, DTD1);
-            verifyException(e, "not allowed");
-            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
-        }
+        verifyExternalDtdDenied(f);
     }
 
     // ... but an explicit allow-list set after enabling secure processing
@@ -345,6 +294,18 @@ public class TestExternalDTD
         f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "file");
         assertEquals("file", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
 
+        verifyExternalDtdRead(f);
+    }
+
+    /*
+    ////////////////////////////////////////
+    // Private methods
+    ////////////////////////////////////////
+     */
+
+    private void verifyExternalDtdRead(XMLInputFactory2 f)
+        throws IOException, XMLStreamException
+    {
         String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
         XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
         assertTokenType(DTD, sr.next());
@@ -354,11 +315,22 @@ public class TestExternalDTD
         assertTokenType(END_ELEMENT, sr.next());
     }
 
-    /*
-    ////////////////////////////////////////
-    // Private methods
-    ////////////////////////////////////////
-     */
+    private void verifyExternalDtdDenied(XMLInputFactory2 f)
+        throws IOException, XMLStreamException
+    {
+        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
+        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
+        try {
+            while (sr.hasNext()) {
+                sr.next();
+            }
+            fail("Expected external DTD access to be denied");
+        } catch (XMLStreamException e) {
+            verifyException(e, DTD1);
+            verifyException(e, "not allowed");
+            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
+        }
+    }
 
     private XMLInputFactory2 getFactory()
         throws XMLStreamException

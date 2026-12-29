@@ -964,10 +964,11 @@ public final class ReaderConfig
      *<ul>
      * <li>{@code doSupportExternalEntities(false)}
      *  </li>
-     * <li>{@code setAccessExternalDTD("")}: no external DTD subset (or external
-     *   entity) may be fetched, matching JAXP semantics of the feature; an
-     *   explicit {@link XMLConstants#ACCESS_EXTERNAL_DTD} setting made after
-     *   this call re-opens access to the listed protocols
+     * <li>{@code setAccessExternalDTD("")}: no URL is opened for external DTD
+     *   subset (or external entity), matching JAXP semantics of the feature.
+     *   Explicit {@link XMLConstants#ACCESS_EXTERNAL_DTD} setting made after
+     *   this call re-allows listed protocols for the external subset; external
+     *   entities also need to be separately re-enabled
      *  </li>
      *</ul>
      *
