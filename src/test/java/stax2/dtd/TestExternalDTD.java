@@ -297,6 +297,70 @@ public class TestExternalDTD
         verifyExternalDtdRead(f);
     }
 
+    // Explicit allow-list is retained regardless of the order of calls
+    @Test
+    public void testSecureProcessingRetainsEarlierExternalDtdAccess()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "file");
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
+        assertEquals("file", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+        verifyExternalDtdRead(f);
+
+        // and is not lost when disabling either
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.FALSE);
+        assertEquals("file", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+    }
+
+    @Test
+    public void testDisablingSecureProcessingRestoresExternalDtdAccess()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.FALSE);
+        assertEquals("all", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+        verifyExternalDtdRead(f);
+    }
+
+    // DTD cached while access was allowed must not be used once it is not
+    @Test
+    public void testAccessExternalDtdDeniesCachedDtd()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        verifyExternalDtdRead(f);
+        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        verifyExternalDtdDenied(f);
+    }
+
+    // Locations returned by application's own resolver are trusted with secure
+    // processing, unless access has been explicitly restricted
+    @Test
+    public void testSecureProcessingAllowsResolvedExternalDtd()
+        throws IOException, XMLStreamException
+    {
+        final File dtd = resolveFile(DTD1);
+        final Object[] locations = {
+                dtd, dtd.toURI().toURL(), new StreamSource(dtd.toURI().toString())
+        };
+        for (final Object location : locations) {
+            XMLInputFactory2 f = getFactory();
+            f.setXMLResolver(new XMLResolver() {
+                @Override
+                public Object resolveEntity(String publicID, String systemID, String baseURI, String namespace) {
+                    return location;
+                }
+            });
+            f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
+            verifyExternalDtdRead(f);
+
+            f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            verifyExternalDtdDenied(f);
+        }
+    }
+
     /*
     ////////////////////////////////////////
     // Private methods

@@ -5,12 +5,14 @@ import java.io.StringReader;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.SAXParser;
 
+import org.xml.sax.EntityResolver;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 import org.xml.sax.SAXNotSupportedException;
 import org.xml.sax.XMLReader;
 
 import com.ctc.wstx.sax.WstxSAXParserFactory;
+import com.ctc.wstx.stax.WstxInputFactory;
 
 import wstxtest.BaseWstxTest;
 import wstxtest.sax.TestBasicSax.MyHandler;
@@ -173,6 +175,62 @@ public class TestSaxProperties extends BaseWstxTest
         f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
 
         verifyExternalSubsetDenied(f.newSAXParser().getXMLReader());
+    }
+
+    // Parsers of a factory share DTD cache: must not be a way around restriction
+    @Test
+    public void testSecureProcessingDeniesCachedExternalSubset() throws Exception
+    {
+        WstxSAXParserFactory f = new WstxSAXParserFactory();
+        MyHandler h = new MyHandler();
+        f.newSAXParser().parse(new InputSource(new StringReader(docWithExternalSubset())), h);
+        assertEquals("Should have defaulted attribute from external subset", 1, h._attrs);
+
+        XMLReader r = f.newSAXParser().getXMLReader();
+        r.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        verifyExternalSubsetDenied(r);
+    }
+
+    // Explicit setting must survive copying of settings from factory to parser
+    @Test
+    public void testSecureProcessingRetainsFactoryExternalDtdAccess() throws Exception
+    {
+        WstxInputFactory staxF = new WstxInputFactory();
+        staxF.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "file");
+        XMLReader r = new WstxSAXParserFactory(staxF).newSAXParser().getXMLReader();
+        r.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        assertEquals("file", r.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+    }
+
+    // Redirecting to a local copy is fine; not resolving is same as no resolver
+    @Test
+    public void testSecureProcessingWithEntityResolver() throws Exception
+    {
+        final String localId = TestSaxProperties.class.getResource("external-pe.dtd").toString();
+        WstxSAXParserFactory f = new WstxSAXParserFactory();
+        f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+
+        XMLReader r = f.newSAXParser().getXMLReader();
+        MyHandler h = new MyHandler();
+        r.setContentHandler(h);
+        r.setEntityResolver(new EntityResolver() {
+            @Override
+            public InputSource resolveEntity(String publicId, String systemId) {
+                return new InputSource(localId);
+            }
+        });
+        r.parse(new InputSource(new StringReader(
+                "<!DOCTYPE root SYSTEM \"http://localhost/no-such.dtd\"><root />")));
+        assertEquals("Should have defaulted attribute from local copy", 1, h._attrs);
+
+        r = f.newSAXParser().getXMLReader();
+        r.setEntityResolver(new EntityResolver() {
+            @Override
+            public InputSource resolveEntity(String publicId, String systemId) {
+                return null;
+            }
+        });
+        verifyExternalSubsetDenied(r);
     }
 
     // ... but access may be re-allowed with the standard JAXP property

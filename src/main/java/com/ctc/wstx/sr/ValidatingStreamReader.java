@@ -424,7 +424,10 @@ public class ValidatingStreamReader
                                        DTDSubset intSubset)
         throws XMLStreamException
     {
-        boolean cache = hasConfigFlags(CFG_CACHE_DTDS);
+        // Cached copy may have been read with different access settings, so
+        // can not use cache if access is restricted
+        boolean cache = hasConfigFlags(CFG_CACHE_DTDS)
+            && !mConfig.isExternalDtdAccessRestricted();
         DTDId dtdId;
         try {
             dtdId = constructDtdId(pubId, sysId);

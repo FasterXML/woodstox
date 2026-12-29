@@ -91,6 +91,7 @@ public final class DefaultInputResolver
                                          +publicId+"')");
         }
         URL url = URLUtil.urlFromSystemId(systemId, pathCtxt);
+        cfg.checkExternalDtdAccess(url);
         return sourceFromURL(parent, cfg, entityName, xmlVersion, url, publicId);
     }
 
@@ -114,7 +115,8 @@ public final class DefaultInputResolver
     }
 
     /**
-     * Factory method that accepts various types of Objects, and tries to
+     * Factory method that accepts various types of Objects returned by a
+     * custom resolver, and tries to
      * create a {@link WstxInputSource} from it. Currently it's only called
      * to locate external DTD subsets, when overriding default DOCTYPE
      * declarations; not for entity expansion or for locating the main
@@ -141,7 +143,9 @@ public final class DefaultInputResolver
             throw new IllegalArgumentException("Can not use other Source objects than StreamSource: got "+o.getClass());
         }
         if (o instanceof URL) {
-            return sourceFromURL(parent, cfg, refName, xmlVersion, (URL) o, null);
+            URL u = (URL) o;
+            cfg.checkResolvedDtdAccess(u);
+            return sourceFromURL(parent, cfg, refName, xmlVersion, u, null);
         }
         if (o instanceof InputStream) {
             return sourceFromIS(parent, cfg, refName, xmlVersion, (InputStream) o, null, null);
@@ -154,6 +158,7 @@ public final class DefaultInputResolver
         }
         if (o instanceof File) {
             URL u = URLUtil.toURL((File) o);
+            cfg.checkResolvedDtdAccess(u);
             return sourceFromURL(parent, cfg, refName, xmlVersion, u, null);
         }
 
@@ -252,7 +257,7 @@ public final class DefaultInputResolver
                 if (url == null) {
                     throw new IllegalArgumentException("Can not create Stax reader for a StreamSource -- neither reader, input stream nor system id was set.");
                 }
-                cfg.checkExternalDtdAccess(url);
+                cfg.checkResolvedDtdAccess(url);
                 in = URLUtil.inputStreamFromURL(url);
             }
             bs = StreamBootstrapper.getInstance(pubId, systemId, in);
@@ -278,7 +283,6 @@ public final class DefaultInputResolver
          * caching, halving the speed due to copy operations needed), so
          * let's avoid it.
          */
-        cfg.checkExternalDtdAccess(url);
         InputStream in = URLUtil.inputStreamFromURL(url);
         SystemId sysId = SystemId.construct(url);
         StreamBootstrapper bs = StreamBootstrapper.getInstance(pubId, sysId, in);
