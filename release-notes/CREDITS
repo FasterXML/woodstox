@@ -148,6 +148,14 @@ Winfried Gerlach (@winfriedgerlach)
  (7.3.0)
 * Contributed #341: Speed up text scanning in BasicStreamReader; P_MAX_TEXT_LENGTH now counts all chars of skipped text
  (7.3.0)
+* Contributed #313: Improve performance of `BasicStreamReader.readTextSecondary()` by using bulk-copy
+ (7.4.0)
+* Contributed #339: add fast path to BasicStreamReader.readEndElem()
+ (7.4.0)
+* Contributed #344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
+ (7.4.0)
+* Contributed #358: `URLUtil` replaces any '|' in system ids with ':', not just in `file:///C|` drive form
+ (7.4.0)
 
 Dennis Sosnoski (@dsosnoski)
 
@@ -215,7 +223,18 @@ Aizal Khan (@aizu-m)
  (7.2.2)
 * Contributed #330: Disable external entity resolution in MSV schema factories
  (7.3.0)
-* Contributed: Report malformed input in encodings decoded by the JDK (UTF-16 etc.)
+* Contributed #346: Delimit DOCTYPE system id containing a double quote with single quotes
+ (7.4.0)
+* Contributed #350: DTD-defaulted `xmlns` declarations bypass reserved
+  prefix/URI constraints
+ (7.4.0)
+* Contributed #353: Namespace URI not escaped by `StartElement.writeAsEncodedUnicode()`
+ (7.4.0)
+* Contributed #367: Validate all text coalesced by `getElementText()` and typed accessors
+ (7.4.0)
+* Contributed #368: Honour system id of `InputSource` returned by SAX `EntityResolver`
+ (7.4.0)
+* Contributed #372: Report malformed input in encodings decoded by the JDK (UTF-16 etc.)
  (7.4.0)
 
 Skrethel (@Skrethel)
