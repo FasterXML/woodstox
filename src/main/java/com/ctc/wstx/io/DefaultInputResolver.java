@@ -3,7 +3,6 @@ package com.ctc.wstx.io;
 import java.io.*;
 import java.net.URL;
 import java.nio.charset.Charset;
-import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 
 import javax.xml.stream.XMLResolver;
@@ -217,14 +216,13 @@ public final class DefaultInputResolver
     static Reader constructJdkReader(InputStream in, String encoding)
         throws UnsupportedEncodingException
     {
-        CharsetDecoder dec;
         try {
-            dec = Charset.forName(encoding).newDecoder();
+            return new InputStreamReader(in, Charset.forName(encoding).newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPLACE));
         } catch (IllegalArgumentException e) { // illegal or unsupported charset name
             throw new UnsupportedEncodingException(encoding);
         }
-        return new InputStreamReader(in, dec.onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPLACE));
     }
 
     /*
