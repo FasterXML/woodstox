@@ -53,6 +53,15 @@ public class TestURLUtil extends wstxtest.BaseJUnit4Test
             assertEquals(prefix + "C:/dtd/map.dtd", URLUtil.uriFromSystemId(sysId).toString());
         }
 
+        // Jar on a drive: only the drive separator is replaced
+        final String jarId = "jar:file:///C|/a.jar!/x|y.dtd";
+        assertEquals("jar:file:///C:/a.jar!/x|y.dtd",
+                URLUtil.urlFromSystemId(jarId).toExternalForm());
+        assertEquals("jar:file:///C:/a.jar!/x|y.dtd",
+                URLUtil.urlFromSystemId(jarId, ctxt).toExternalForm());
+        assertEquals("jar:file:///C:/a.jar!/x%7Cy.dtd",
+                URLUtil.uriFromSystemId(jarId).toString());
+
         // No protocol, but leading slash(es)
         final URL fileCtxt = new URL("file:/D:/docs/doc.xml");
         for (String prefix : new String[] { "/", "///" }) {

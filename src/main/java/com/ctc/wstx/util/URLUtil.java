@@ -10,10 +10,11 @@ public final class URLUtil
      * While URIs that contain pipe are wrong, we'll work around that
      * for [WSTX-275]: but only when used in place of colon after Windows
      * drive letter at the beginning of path: {@code file:///C|/} (with any
-     * number of slashes, and optional "localhost") or {@code /C|/}.
+     * number of slashes, and optional "localhost" and "jar:" prefix)
+     * or {@code /C|/}.
      */
     private static final Pattern WINDOWS_DRIVE_PATTERN = Pattern.compile(
-            "^(file:(//localhost(?=/))?/*|/+)[a-z]\\|([/\\\\].*)?$", Pattern.CASE_INSENSITIVE);
+            "^((jar:)?file:(//localhost(?=/))?/*|/+)[a-z]\\|([/\\\\].*)?$", Pattern.CASE_INSENSITIVE);
 
     /**
      * Same as {@link #WINDOWS_DRIVE_PATTERN} but for plain Windows paths
