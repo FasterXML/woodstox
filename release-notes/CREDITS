@@ -226,6 +226,8 @@ Aizal Khan (@aizu-m)
 * Contributed #350: DTD-defaulted `xmlns` declarations bypass reserved
   prefix/URI constraints
  (7.4.0)
+* Contributed #353: Namespace URI not escaped by `StartElement.writeAsEncodedUnicode()`
+ (7.4.0)
 
 Skrethel (@Skrethel)
 
