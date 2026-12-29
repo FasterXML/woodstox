@@ -2,8 +2,6 @@ package wstxtest.stream;
 
 import javax.xml.stream.*;
 
-import org.codehaus.stax2.XMLInputFactory2;
-import org.codehaus.stax2.io.Stax2ByteArraySource;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -126,33 +124,5 @@ public class TestEncodingDetection
             assertEquals("root", sr.getLocalName());
             sr.close();
         }
-    }
-
-
-    /*
-    /////////////////////////////////////////
-    // Non-test methods
-    /////////////////////////////////////////
-     */
-
-    private byte[] getUtf16Bytes(String input, boolean bigEndian)
-    {
-        int len = input.length();
-        byte[] b = new byte[len+len];
-        int offset = bigEndian ? 1 : 0; // offset for LSB
-        for (int i = 0; i < len; ++i) {
-            int c = input.charAt(i);
-            // BOM is 2-byte, others 1 byte...
-            b[i+i+offset] = (byte) (c & 0xFF);
-            b[i+i+(1 - offset)] = (byte) (c >> 8);
-        }
-        return b;
-    }
-
-    private XMLStreamReader getReader(byte[] b) throws Exception
-    {
-        XMLInputFactory2 f = getInputFactory();
-        Stax2ByteArraySource src = new Stax2ByteArraySource(b, 0, b.length);
-        return f.createXMLStreamReader(src);
     }
 }
