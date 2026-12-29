@@ -591,6 +591,23 @@ public abstract class XmlWriter
         throwOutputError(msg);
     }
 
+    /**
+     * Method for choosing the quote character to delimit a DOCTYPE system id with.
+     * A SystemLiteral has no escaping, so the delimiter must be a quote character
+     * the id does not contain; an id containing both can not be written at all.
+     */
+    protected final char quoteCharForSystemId(String systemId)
+        throws XMLStreamException
+    {
+        if (systemId.indexOf('"') < 0) {
+            return '"';
+        }
+        if (systemId.indexOf('\'') >= 0) {
+            throwOutputError("Can not write DOCTYPE with system id containing both single and double quotes: \""+systemId+"\"");
+        }
+        return '\'';
+    }
+
     protected void throwOutputError(String msg)
         throws XMLStreamException
     {
