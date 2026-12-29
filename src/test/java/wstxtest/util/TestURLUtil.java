@@ -1,6 +1,6 @@
 package wstxtest.util;
 
-import java.io.IOException;
+import java.net.URL;
 
 import com.ctc.wstx.util.URLUtil;
 import org.junit.jupiter.api.Test;
@@ -29,13 +29,34 @@ public class TestURLUtil extends wstxtest.BaseJUnit4Test
         // URIs
         assertEquals("/C:/dtd/map.dtd",
                 URLUtil.uriFromSystemId("file:///C|/dtd/map.dtd").getPath());
-        // '|' is not a legal URI char, so must fail rather than silently become ':'
-        try {
-            URLUtil.uriFromSystemId("http://example.com/dtd/a|b.dtd");
-            fail("Expected IOException for '|' in URI path");
-        } catch (IOException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("Illegal character"));
+        // '|' is not a legal URI char, so must be escaped (but not become ':')
+        assertEquals("http://example.com/dtd/a%7Cb.dtd",
+                URLUtil.uriFromSystemId("http://example.com/dtd/a|b.dtd").toString());
+        assertEquals("http://example.com/dtd/a%7Cb.dtd",
+                URLUtil.uriFromURL(new URL("http://example.com/dtd/a|b.dtd")).toString());
+        // Only the drive separator is replaced
+        assertEquals("file:///C:/dtd/a%7Cb.dtd",
+                URLUtil.uriFromSystemId("file:///C|/dtd/a|b.dtd").toString());
+    }
+
+    @Test
+    public void testPipeInWindowsDriveVariants() throws Exception {
+        final URL ctxt = new URL("http://example.com/doc.xml");
+        for (String prefix : new String[] { "file:/", "file:///", "file://localhost/", "FILE:///" }) {
+            final String sysId = prefix + "C|/dtd/map.dtd";
+            assertEquals(sysId, "/C:/dtd/map.dtd", URLUtil.urlFromSystemId(sysId).getPath());
+            assertEquals(sysId, "/C:/dtd/map.dtd", URLUtil.urlFromSystemId(sysId, ctxt).getPath());
+            assertEquals(sysId, "/C:/dtd/map.dtd", URLUtil.uriFromSystemId(sysId).getPath());
         }
+
+        // Plain path: absolute on Windows, relative elsewhere, so only check the end
+        String path = URLUtil.urlFromSystemId("C|/dtd/map.dtd").getPath();
+        assertTrue(path, path.endsWith("/C:/dtd/map.dtd"));
+        path = URLUtil.uriFromSystemId("C|/dtd/map.dtd").getPath();
+        assertTrue(path, path.endsWith("/C:/dtd/map.dtd"));
+        // but with context it is a regular relative reference
+        assertEquals("/C|/dtd/map.dtd",
+                URLUtil.urlFromSystemId("C|/dtd/map.dtd", ctxt).getPath());
     }
 
     @Test

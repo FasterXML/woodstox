@@ -8,9 +8,19 @@ public final class URLUtil
 {
     /**
      * While URIs that contain pipe are wrong, we'll work around that
-     * for [WSTX-275].
+     * for [WSTX-275]: but only when used in place of colon after Windows
+     * drive letter ({@code file:///C|/}, {@code file:/C|/},
+     * {@code file://localhost/C|/}).
      */
-    private static final Pattern URI_WINDOWS_FILE_PATTERN = Pattern.compile("^file:///\\p{Alpha}\\|.*$");
+    private static final Pattern URI_WINDOWS_FILE_PATTERN = Pattern.compile(
+            "^file:(//(localhost)?)?/\\p{Alpha}\\|.*$", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Same as {@link #URI_WINDOWS_FILE_PATTERN} but for plain Windows paths
+     * ({@code C|/}). Only to be used when there is no context to resolve
+     * against: otherwise result would be taken to have "C" as the protocol.
+     */
+    private static final Pattern WINDOWS_PATH_PATTERN = Pattern.compile("^\\p{Alpha}\\|[/\\\\].*$");
 
     private URLUtil() { }
 
@@ -23,7 +33,7 @@ public final class URLUtil
     public static URL urlFromSystemId(String sysId) throws IOException
     {
         try {
-	    sysId = cleanSystemId(sysId);
+            sysId = cleanStandaloneSystemId(sysId);
             /* Ok, does it look like a full URL? For one, you need a colon. Also,
              * to reduce likelihood of collision with Windows paths, let's only
              * accept it if there are 3 preceding other chars...
@@ -67,20 +77,15 @@ public final class URLUtil
     /**
      * @since 4.1
      */
-    public static URI uriFromSystemId(final String sysId) throws IOException
+    public static URI uriFromSystemId(String sysId) throws IOException
     {
         // as per [WSTX-275]
         // note: mostly a copy of matching method above, but with URI instead of URL
         try {
-            if (sysId.indexOf('|', 0) > 0) {
-                if (URI_WINDOWS_FILE_PATTERN.matcher(sysId).matches()) {
-                    return new URI(sysId.replace('|', ':'));
-                }
-            }
-
+            sysId = cleanStandaloneSystemId(sysId);
             final int ix = sysId.indexOf(':', 0);
             if (ix >= 3 && ix <= 8) {
-                return new URI(sysId);
+                return new URI(escapePipes(sysId));
             }
             String absPath = new java.io.File(sysId).getAbsolutePath();
             final char sep = File.separatorChar;
@@ -97,6 +102,17 @@ public final class URLUtil
         }
     }
     
+    /**
+     * Method for converting given URL into URI, escaping pipe characters
+     * that {@link URL} accepts but {@link URI} does not.
+     *
+     * @since 7.4
+     */
+    public static URI uriFromURL(URL url) throws URISyntaxException
+    {
+        return new URI(escapePipes(url.toExternalForm()));
+    }
+
     public static URL urlFromSystemId(String sysId, URL ctxt)
         throws IOException
     {
@@ -197,13 +213,32 @@ public final class URLUtil
 
     private static String cleanSystemId(final String sysId)
     {
-        int ix = sysId.indexOf('|');
-        if (ix > 0 && URI_WINDOWS_FILE_PATTERN.matcher(sysId).matches()) {
-            StringBuilder sb = new StringBuilder(sysId);
-            sb.setCharAt(ix, ':');
-            return sb.toString();
+        if (sysId.indexOf('|') > 0 && URI_WINDOWS_FILE_PATTERN.matcher(sysId).matches()) {
+            return replaceDrivePipe(sysId);
         }
         return sysId;
+    }
+
+    // For system ids that are not resolved against a context
+    private static String cleanStandaloneSystemId(final String sysId)
+    {
+        if (sysId.indexOf('|') == 1 && WINDOWS_PATH_PATTERN.matcher(sysId).matches()) {
+            return replaceDrivePipe(sysId);
+        }
+        return cleanSystemId(sysId);
+    }
+
+    // Drive separator is always the first pipe; others need to be retained
+    private static String replaceDrivePipe(final String sysId)
+    {
+        StringBuilder sb = new StringBuilder(sysId);
+        sb.setCharAt(sysId.indexOf('|'), ':');
+        return sb.toString();
+    }
+
+    private static String escapePipes(final String uri)
+    {
+        return uri.replace("|", "%7C");
     }
 
     /**

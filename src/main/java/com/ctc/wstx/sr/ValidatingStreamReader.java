@@ -529,7 +529,7 @@ public class ValidatingStreamReader
         }
         URL url = URLUtil.urlFromSystemId(systemId, ctxt);
         try {
-            return new URI(url.toExternalForm());
+            return URLUtil.uriFromURL(url);
         } catch (URISyntaxException e) { // should never occur...
             throw new IOException("Failed to construct URI for external subset, URL = "+url.toExternalForm()+": "+e.getMessage());
         }
