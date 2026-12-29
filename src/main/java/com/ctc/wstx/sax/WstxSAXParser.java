@@ -1384,14 +1384,11 @@ public class WstxSAXParser
                         if (r != null) {
                             return r;
                         }
-                        /* No stream: as per SAX, the parser must then open
-                         * the system id of the returned InputSource (the
-                         * resolver redirected the reference), not the
-                         * system id of the original reference.
-                         */
+                        // No stream: as per SAX, open the system id of the returned
+                        // InputSource (redirect), not that of the original reference
                         String redirected = isrc.getSystemId();
                         if (redirected != null && redirected.length() > 0) {
-                            return new URL(url, redirected);
+                            return URLUtil.urlFromSystemId(redirected, url);
                         }
                     }
                     // Fall through to factory-configured fallback resolver

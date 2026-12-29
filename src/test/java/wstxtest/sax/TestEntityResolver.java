@@ -1,6 +1,7 @@
 package wstxtest.sax;
 
 import java.io.*;
+import java.nio.file.Files;
 
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
@@ -218,12 +219,7 @@ public class TestEntityResolver
     {
         File f = File.createTempFile("wstxtest", suffix);
         f.deleteOnExit();
-        Writer w = new OutputStreamWriter(new FileOutputStream(f), "UTF-8");
-        try {
-            w.write(contents);
-        } finally {
-            w.close();
-        }
+        Files.write(f.toPath(), utf8Bytes(contents));
         return f.toURI().toString();
     }
 
@@ -241,19 +237,14 @@ public class TestEntityResolver
                 return new InputSource(redirectSysId);
             }
         });
-        final StringBuilder text = new StringBuilder();
-        xr.setContentHandler(new DefaultHandler() {
-            @Override
-            public void characters(char[] ch, int start, int len) {
-                text.append(ch, start, len);
-            }
-        });
+        TestBasicSax.TextExtractor h = new TestBasicSax.TextExtractor();
+        xr.setContentHandler(h);
         try {
             xr.parse(new InputSource(new StringReader(xml)));
         } catch (SAXException e) {
             fail("Should have read the redirected resource, got ("+e.getClass()+"): "+e.getMessage());
         }
-        return text.toString();
+        return h.getText();
     }
 
     /*
