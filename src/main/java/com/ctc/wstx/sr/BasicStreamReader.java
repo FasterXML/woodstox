@@ -3345,6 +3345,24 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
             return; // never gets here
         }
 
+        // fast path for common case
+        if (tryReadMatchingEndTag()) {
+            endElemMatched();
+            return;
+        }
+        readEndElemSlow();
+    }
+
+    /**
+     * Slow path of {@link #readEndElem()}: handles end tags split across input
+     * buffers, white space before closing bracket, and reporting of mismatches.
+     *<p>
+     * NOTE: kept separate so that {@link #readEndElem()} is small enough for JIT
+     * to inline.
+     */
+    private void readEndElemSlow()
+        throws XMLStreamException
+    {
         char c = (mInputPtr < mInputEnd) ? mInputBuffer[mInputPtr++]
             : getNextCharFromCurrent(SUFFIX_IN_CLOSE_ELEMENT);
         // Quick check first; missing name?
@@ -3420,7 +3438,59 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
         if (c != '>') {
             throwUnexpectedChar(c, SUFFIX_IN_CLOSE_ELEMENT+" Expected '>'.");
         }
+        endElemMatched();
+    }
 
+    /**
+     * Tries to read rest of the end tag of the current element (<code>prefix:name&gt;</code>),
+     * if it is fully in the input buffer.
+     *
+     * @return True if the end tag matched and was consumed; false if not, in which
+     *   case the input pointer is left unchanged
+     */
+    private boolean tryReadMatchingEndTag()
+    {
+        final String prefix = mElementStack.getPrefix();
+        final String localName = mElementStack.getLocalName();
+        final int plen = (prefix == null) ? 0 : prefix.length();
+        final int llen = localName.length();
+        int ptr = mInputPtr;
+        // name, colon if prefixed, and closing '>'
+        if ((mInputEnd - ptr) <= (plen > 0 ? plen + 1 : 0) + llen) {
+            return false;
+        }
+        final char[] buf = mInputBuffer;
+        // prefix + colon, if any
+        if (plen > 0) {
+            for (int i = 0; i < plen; ++i) {
+                if (buf[ptr++] != prefix.charAt(i)) {
+                    return false;
+                }
+            }
+            if (buf[ptr++] != ':') {
+                return false;
+            }
+        }
+        // local name
+        for (int i = 0; i < llen; ++i) {
+            if (buf[ptr++] != localName.charAt(i)) {
+                return false;
+            }
+        }
+        // closing bracket
+        if (buf[ptr] != '>') {
+            return false;
+        }
+        mInputPtr = ptr+1;
+        return true;
+    }
+
+    /**
+     * Method called after end tag of the current element has been read.
+     */
+    private void endElemMatched()
+        throws XMLStreamException
+    {
         // Finally, let's let validator detect if things are ok
         int vld = mElementStack.validateEndElement();
         mVldContent = vld;
@@ -3473,7 +3543,6 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
     }
 
     /**
-     *<p>
      * Note: According to StAX 1.0, coalesced text events are always to be
      * returned as CHARACTERS, never as CDATA. And since at this point we
      * don't really know if there's anything to coalesce (but there may
@@ -4658,6 +4727,20 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
     }
 
     /**
+     * Returns index of the first character in {@code [from, end)} for which
+     * {@link #isSpecialTextChar} returns true, or {@code end} if there is none.
+     */
+    private static int firstSpecialTextChar(char[] buf, int from, int end)
+    {
+        for (int i = from; i < end; ++i) {
+            if (isSpecialTextChar(buf[i])) {
+                return i;
+            }
+        }
+        return end;
+    }
+
+    /**
      * Method called to read in consecutive beginning parts of a text
      * segment, up to either end of the segment (lt char) or until
      * first 'hole' in text (buffer end, 2-char lf to convert, entity).
@@ -4890,9 +4973,36 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
                     checkBracketBoundary(prevBrackets, inputPtr);
                 }
             }
+
+            // Bulk-copy plain text up to the next special char or end of buffered input.
+            // (note: scan is deliberately not limited to room in the output segment:
+            // that was measured to slow down text with very short runs, see [woodstox#313])
+            {
+                int runEnd = firstSpecialTextChar(inputBuffer, inputPtr, inputLen);
+                while (inputPtr < runEnd) {
+                    int n = runEnd - inputPtr;
+                    int room = outBuf.length - outPtr;
+                    if (n > room) {
+                        n = room;
+                    }
+                    System.arraycopy(inputBuffer, inputPtr, outBuf, outPtr, n);
+                    inputPtr += n;
+                    outPtr += n;
+                    if (outPtr >= outBuf.length) { // filled the segment
+                        if ((outBuf = _expandOutputForText(inputPtr, outBuf, shortestSegment)) == null) {
+                            return false;
+                        }
+                        verifyLimit("Text size", mConfig.getMaxTextLength(), mTextBuffer.size());
+                        outPtr = 0;
+                    }
+                }
+                if (inputPtr >= inputLen) { // consumed all buffered input; reload
+                    continue;
+                }
+            }
             char c = inputBuffer[inputPtr++];
 
-            // Most common case is we don't have special char, thus:
+            // Plain text was bulk-copied above, so this is always a special char:
             if (isSpecialTextChar(c)) {
                 if (c < CHAR_SPACE) {
                     if (c == '\n') {
