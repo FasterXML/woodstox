@@ -830,7 +830,9 @@ public abstract class EncodingXmlWriter
     protected final int writeAsEntity(int c)
         throws IOException
     {
-        if (isNonXmlChar(c)) { // [woodstox#352]: not legal as char reference either
+        // [woodstox#352]: not legal as char reference either (but, as with control
+        // chars, only checked if content validation enabled)
+        if (mCheckContent && isNonXmlChar(c)) {
             c = handleInvalidChar(c);
         }
         byte[] buf = mOutputBuffer;

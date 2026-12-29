@@ -557,6 +557,33 @@ public class TestContentValidation
     }
 
     /**
+     * With content validation disabled, ISO-8859-1 and US-ASCII writers
+     * escape control chars instead of reporting them: [woodstox-core#352]
+     * fix must not make U+FFFE/U+FFFF any stricter than that.
+     */
+    @Test
+    public void testNonCharsNotCheckedIfValidationDisabled()
+        throws Exception
+    {
+        for (int enc = 2; enc <= 3; ++enc) {
+            for (int kind = 0; kind < ESCAPABLE_KINDS; ++kind) {
+                XMLOutputFactory2 f = getFactory(1, false, false);
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                XMLStreamWriter2 sw = createWriter(f, enc, new Object[] { null, bos });
+                sw.writeStartElement("root");
+                writeEscapable(sw, kind, "a\u0001b\uFFFEc\uFFFFd");
+                sw.writeEndElement();
+                sw.close();
+
+                String doc = outputAsString(enc, null, bos);
+                if (!doc.contains("a&#x1;b&#xfffe;c&#xffff;d")) {
+                    fail("Unexpected output (enc "+enc+", kind "+kind+"): "+doc);
+                }
+            }
+        }
+    }
+
+    /**
      * U+FDD0-U+FDEF and the supplementary non-characters (U+1FFFE here) are
      * discouraged but <b>are</b> production [2] Char, so the
      * [woodstox-core#352] fix must leave them alone.
