@@ -49,6 +49,18 @@ public class TestSaxProperties extends BaseWstxTest
         return "<!DOCTYPE root SYSTEM \""+systemId+"\"><root />";
     }
 
+    private void verifyExternalSubsetDenied(XMLReader r) throws Exception
+    {
+        r.setContentHandler(new MyHandler());
+        try {
+            r.parse(new InputSource(new StringReader(docWithExternalSubset())));
+            fail("Should not fetch external DTD subset");
+        } catch (SAXException e) {
+            verifyException(e, "not allowed");
+            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
+        }
+    }
+
     // [woodstox-core#77]: Don't barf on "secure processing" setting
     @Test
     public void testSecureProcessingFactory() throws Exception
@@ -160,14 +172,7 @@ public class TestSaxProperties extends BaseWstxTest
         WstxSAXParserFactory f = new WstxSAXParserFactory();
         f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
 
-        try {
-            f.newSAXParser().parse(new InputSource(new StringReader(docWithExternalSubset())),
-                    new MyHandler());
-            fail("Should not fetch external DTD subset with secure processing enabled");
-        } catch (SAXException e) {
-            verifyException(e, "not allowed");
-            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
-        }
+        verifyExternalSubsetDenied(f.newSAXParser().getXMLReader());
     }
 
     // ... but access may be re-allowed with the standard JAXP property
@@ -204,14 +209,7 @@ public class TestSaxProperties extends BaseWstxTest
         }
 
         r.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-        r.setContentHandler(new MyHandler());
-        try {
-            r.parse(new InputSource(new StringReader(docWithExternalSubset())));
-            fail("Should not fetch external DTD subset");
-        } catch (SAXException e) {
-            verifyException(e, "not allowed");
-            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
-        }
+        verifyExternalSubsetDenied(r);
     }
 
     @Test

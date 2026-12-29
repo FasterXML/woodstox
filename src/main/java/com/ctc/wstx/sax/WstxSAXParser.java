@@ -335,12 +335,11 @@ public class WstxSAXParser
         } else if (prop == SAXProperty.XML_STRING) {
             ; // read-only
         } else if (XMLConstants.ACCESS_EXTERNAL_DTD.equals(name)) {
-            if (!(value instanceof String)) {
-                throw new SAXNotSupportedException("Invalid value type ("
-                        + ((value == null) ? "null" : value.getClass().getName())
-                        + ") for property '"+name+"': expected String value");
+            try {
+                mConfig.setProperty(name, value);
+            } catch (IllegalArgumentException e) { // not a String
+                throw new SAXNotSupportedException(e.getMessage());
             }
-            mConfig.setAccessExternalDTD((String) value);
             return;
         } else {
             throw new SAXNotRecognizedException("Property '"+name+"' not recognized");
