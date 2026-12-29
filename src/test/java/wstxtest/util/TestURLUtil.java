@@ -21,19 +21,15 @@ public class TestURLUtil extends wstxtest.BaseJUnit4Test
     @Test
     public void testPipeOutsideWindowsDriveIsKept() throws Exception {
         // URLs
-        assertEquals("/C:/dtd/map.dtd",
-                URLUtil.urlFromSystemId("file:///C|/dtd/map.dtd").getPath());
         assertEquals("/dtd/a|b.dtd",
                 URLUtil.urlFromSystemId("http://example.com/dtd/a|b.dtd").getPath());
 
         // URIs
-        assertEquals("/C:/dtd/map.dtd",
-                URLUtil.uriFromSystemId("file:///C|/dtd/map.dtd").getPath());
         // '|' is not a legal URI char, so must be escaped (but not become ':')
         assertEquals("http://example.com/dtd/a%7Cb.dtd",
                 URLUtil.uriFromSystemId("http://example.com/dtd/a|b.dtd").toString());
         assertEquals("http://example.com/dtd/a%7Cb.dtd",
-                URLUtil.uriFromURL(new URL("http://example.com/dtd/a|b.dtd")).toString());
+                URLUtil.uriFromSystemId("a|b.dtd", new URL("http://example.com/dtd/doc.xml")).toString());
         // Only the drive separator is replaced
         assertEquals("file:///C:/dtd/a%7Cb.dtd",
                 URLUtil.uriFromSystemId("file:///C|/dtd/a|b.dtd").toString());

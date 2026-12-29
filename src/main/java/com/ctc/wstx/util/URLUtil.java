@@ -103,14 +103,20 @@ public final class URLUtil
     }
     
     /**
-     * Method for converting given URL into URI, escaping pipe characters
-     * that {@link URL} accepts but {@link URI} does not.
-     *
      * @since 7.4
      */
-    public static URI uriFromURL(URL url) throws URISyntaxException
+    public static URI uriFromSystemId(String sysId, URL ctxt) throws IOException
     {
-        return new URI(escapePipes(url.toExternalForm()));
+        if (ctxt == null) {
+            return uriFromSystemId(sysId);
+        }
+        URL url = urlFromSystemId(sysId, ctxt);
+        try {
+            return new URI(escapePipes(url.toExternalForm()));
+        } catch (URISyntaxException e) {
+            throwIOException(e, sysId);
+            return null; // never gets here
+        }
     }
 
     public static URL urlFromSystemId(String sysId, URL ctxt)
@@ -231,14 +237,13 @@ public final class URLUtil
     // Drive separator is always the first pipe; others need to be retained
     private static String replaceDrivePipe(final String sysId)
     {
-        StringBuilder sb = new StringBuilder(sysId);
-        sb.setCharAt(sysId.indexOf('|'), ':');
-        return sb.toString();
+        return sysId.replaceFirst("\\|", ":");
     }
 
+    // URL accepts pipes, URI does not
     private static String escapePipes(final String uri)
     {
-        return uri.replace("|", "%7C");
+        return (uri.indexOf('|') < 0) ? uri : uri.replace("|", "%7C");
     }
 
     /**
