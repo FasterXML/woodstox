@@ -27,6 +27,8 @@ Project: woodstox
   (also fix `getElementText()` losing CDATA that follows text already copied
    for validation)
  (contributed by @aizu-m)
+#368: Honour system id of `InputSource` returned by SAX `EntityResolver`
+ (contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)
 

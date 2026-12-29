@@ -232,6 +232,8 @@ Aizal Khan (@aizu-m)
  (7.4.0)
 * Contributed #367: Validate all text coalesced by `getElementText()` and typed accessors
  (7.4.0)
+* Contributed #368: Honour system id of `InputSource` returned by SAX `EntityResolver`
+ (7.4.0)
 
 Skrethel (@Skrethel)
 

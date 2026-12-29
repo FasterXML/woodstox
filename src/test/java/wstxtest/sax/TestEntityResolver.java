@@ -1,6 +1,7 @@
 package wstxtest.sax;
 
 import java.io.*;
+import java.nio.file.Files;
 
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
@@ -181,6 +182,69 @@ public class TestEntityResolver
         assertTrue("Expected SAX EntityResolver to be invoked", saxResolverCalled[0]);
         assertFalse("Factory XMLResolver must not be consulted when SAX EntityResolver resolves",
                 factoryResolverCalled[0]);
+    }
+
+    /**
+     * A SAX {@link EntityResolver} may redirect a reference by returning
+     * an {@link InputSource} that carries only a system id; the parser
+     * must then open that system id instead of the one in the document.
+     */
+    @Test
+    public void testRedirectExtSubsetBySystemId()
+        throws Exception
+    {
+        final String XML =
+            "<!DOCTYPE root SYSTEM 'no-such-thing.dtd'>\n"
+            +"<root>&greeting;</root>"
+            ;
+        String localSysId = createTempResource(".dtd",
+                "<!ENTITY greeting 'hello from local copy'>");
+        assertEquals("hello from local copy", parseWithRedirect(XML, localSysId));
+    }
+
+    @Test
+    public void testRedirectExtGeneralEntityBySystemId()
+        throws Exception
+    {
+        final String XML =
+            "<!DOCTYPE root [<!ENTITY ext SYSTEM 'no-such-thing.txt'>]>\n"
+            +"<root>&ext;</root>"
+            ;
+        String localSysId = createTempResource(".txt", "hello from local copy");
+        assertEquals("hello from local copy", parseWithRedirect(XML, localSysId));
+    }
+
+    private String createTempResource(String suffix, String contents)
+        throws IOException
+    {
+        File f = File.createTempFile("wstxtest", suffix);
+        f.deleteOnExit();
+        Files.write(f.toPath(), utf8Bytes(contents));
+        return f.toURI().toString();
+    }
+
+    private String parseWithRedirect(String xml, final String redirectSysId)
+        throws Exception
+    {
+        // Stax factory passed explicitly to keep entity replacement enabled
+        SAXParserFactory spf = new WstxSAXParserFactory(new WstxInputFactory());
+        spf.setNamespaceAware(true);
+        XMLReader xr = spf.newSAXParser().getXMLReader();
+        xr.setEntityResolver(new EntityResolver() {
+            @Override
+            public InputSource resolveEntity(String publicId, String systemId) {
+                // system id only, no stream
+                return new InputSource(redirectSysId);
+            }
+        });
+        TestBasicSax.TextExtractor h = new TestBasicSax.TextExtractor();
+        xr.setContentHandler(h);
+        try {
+            xr.parse(new InputSource(new StringReader(xml)));
+        } catch (SAXException e) {
+            fail("Should have read the redirected resource, got ("+e.getClass()+"): "+e.getMessage());
+        }
+        return h.getText();
     }
 
     /*
