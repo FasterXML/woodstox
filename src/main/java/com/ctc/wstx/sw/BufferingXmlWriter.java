@@ -716,15 +716,17 @@ public final class BufferingXmlWriter
         }
         fastWriteRaw(rootName);
         if (systemId != null) {
+            final char q = quoteCharForSystemId(systemId);
             if (publicId != null) {
                 fastWriteRaw(" PUBLIC \"");
                 fastWriteRaw(publicId);
-                fastWriteRaw("\" \"");
+                fastWriteRaw("\" ");
             } else {
-                fastWriteRaw(" SYSTEM \"");
+                fastWriteRaw(" SYSTEM ");
             }
+            fastWriteRaw(q);
             fastWriteRaw(systemId);
-            fastWriteRaw('"');
+            fastWriteRaw(q);
         }
         // Hmmh. Should we output empty internal subset?
         if (internalSubset != null && internalSubset.length() > 0) {
