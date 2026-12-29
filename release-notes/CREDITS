@@ -223,14 +223,14 @@ Aizal Khan (@aizu-m)
  (7.2.2)
 * Contributed #330: Disable external entity resolution in MSV schema factories
  (7.3.0)
-* Contributed #12: Bound collision chains in `SymbolTable` and `ElementIdMap`
- (7.4.0)
 * Contributed #346: Delimit DOCTYPE system id containing a double quote with single quotes
  (7.4.0)
 * Contributed #350: DTD-defaulted `xmlns` declarations bypass reserved
   prefix/URI constraints
  (7.4.0)
 * Contributed #353: Namespace URI not escaped by `StartElement.writeAsEncodedUnicode()`
+ (7.4.0)
+* Contributed #377: Bound collision chains in `SymbolTable` and `ElementIdMap`
  (7.4.0)
 
 Skrethel (@Skrethel)

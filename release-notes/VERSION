@@ -6,9 +6,6 @@ Project: woodstox
 
 7.4.0 (not yet released)
 
-#12: Bound collision chains in `SymbolTable` and `ElementIdMap`: hash seed does
-  not separate names that collide after their first character
- (contributed by @aizu-m)
 #313: Improve performance of `BasicStreamReader.readTextSecondary()` by using bulk-copy
  (contributed by @winfriedgerlach)
 #339: add fast path to BasicStreamReader.readEndElem()
@@ -26,6 +23,9 @@ Project: woodstox
  (contributed by @aizu-m)
 #358: `URLUtil` replaces any '|' in system ids with ':', not just in `file:///C|` drive form
  (contributed by @winfriedgerlach)
+#377: Bound collision chains in `SymbolTable` and `ElementIdMap`: hash seed does
+  not separate names that collide after their first character
+ (contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)
 
