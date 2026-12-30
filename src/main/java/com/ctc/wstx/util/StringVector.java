@@ -1,5 +1,6 @@
 package com.ctc.wstx.util;
 
+import java.util.Arrays;
 import java.util.HashMap;
 
 /**
@@ -149,14 +150,15 @@ public final class StringVector
 
     public void removeLast(int count) {
         final int newSize = mSize - count;
-        // Lower limit than for building, to avoid repeated rebuilds when
-        // size varies around the threshold
-        if ((count & 1) != 0 || newSize < (MIN_SIZE_FOR_INDEX >> 1)) {
-            mKeyIndex = null;
-        }
         if (mKeyIndex != null) {
-            for (int i = mSize-2; i >= newSize; i -= 2) {
-                unindexPair(i);
+            // Lower limit than for building, to avoid repeated rebuilds when
+            // size varies around the threshold
+            if ((count & 1) != 0 || newSize < (MIN_SIZE_FOR_INDEX >> 1)) {
+                mKeyIndex = null;
+            } else {
+                for (int i = mSize-2; i >= newSize; i -= 2) {
+                    unindexPair(i);
+                }
             }
         }
         while (--count >= 0) {
@@ -215,6 +217,10 @@ public final class StringVector
         return null;
     }
 
+    /**
+     * @deprecated Since 7.4 no longer used by Woodstox
+     */
+    @Deprecated
     public int findLastIndexNonInterned(String key) {
         int index = mSize;
         while ((index -= 2) >= 0) {
@@ -226,6 +232,10 @@ public final class StringVector
         return -1;
     }
 
+    /**
+     * @deprecated Since 7.4 no longer used by Woodstox
+     */
+    @Deprecated
     public String findLastByValueNonInterned(String value) {
         for (int index = mSize-1; index > 0; index -= 2) {
             String currVal = mStrings[index];
@@ -236,6 +246,10 @@ public final class StringVector
         return null;
     }
 
+    /**
+     * @deprecated Since 7.4 no longer used by Woodstox
+     */
+    @Deprecated
     public int findLastIndexByValueNonInterned(String value) {
         for (int index = mSize-1; index > 0; index -= 2) {
             String currVal = mStrings[index];
@@ -307,8 +321,7 @@ public final class StringVector
     private void indexPair(int index) {
         int pair = index >> 1;
         if (pair >= mPrevKeyIndex.length) {
-            mPrevKeyIndex = DataUtil.growArrayBy(mPrevKeyIndex,
-                    (mStrings.length >> 1) - mPrevKeyIndex.length);
+            mPrevKeyIndex = Arrays.copyOf(mPrevKeyIndex, mStrings.length >> 1);
         }
         Integer prev = mKeyIndex.put(mStrings[index], index);
         mPrevKeyIndex[pair] = (prev == null) ? -1 : prev.intValue();
