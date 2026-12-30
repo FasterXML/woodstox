@@ -8,7 +8,6 @@ import com.ctc.wstx.sr.InputProblemReporter;
 import com.ctc.wstx.util.ElementId;
 import com.ctc.wstx.util.ElementIdMap;
 import com.ctc.wstx.util.PrefixedName;
-import com.ctc.wstx.util.SymbolTable;
 
 /**
  * Attribute class for attributes that contain multiple references
@@ -54,7 +53,6 @@ public final class DTDIdRefsAttr
     ///////////////////////////////////////////////////
      */
 
-    @SuppressWarnings("cast")
     @Override
     public String validate(DTDValidatorBase v, char[] cbuf, int start, int end, boolean normalize)
         throws XMLStreamException
@@ -82,17 +80,15 @@ public final class DTDIdRefsAttr
         // Ok; now start points to first, end to last char (both inclusive)
         ElementIdMap m = v.getIdMap();
         Location loc = v.getLocation();
-        final int seed = m.getHashSeed();
 
         String idStr = null;
         StringBuilder sb = null;
         while (start <= end) {
-            // Ok, need to check char validity, and also calc hash code:
+            // Ok, need to check char validity:
             char c = cbuf[start];
             if (!WstxInputData.isNameStartChar(c, mCfgNsAware, mCfgXml11)) {
                 return reportInvalidChar(v, c, "not valid as the first IDREFS character");
             }
-            int hash = seed ^ (int) c;
             int i = start+1;
             for (; i <= end; ++i) {
                 c = cbuf[i];
@@ -102,12 +98,10 @@ public final class DTDIdRefsAttr
                 if (!WstxInputData.isNameChar(c, mCfgNsAware, mCfgXml11)) {
                     return reportInvalidChar(v, c, "not valid as an IDREFS character");
                 }
-                hash = (hash * 31) + (int) c;
             }
 
             // Ok, got the next id ref...
-            ElementId id = m.addReferenced(cbuf, start, i - start,
-                                           SymbolTable.finalizeHash(hash),
+            ElementId id = m.addReferenced(new String(cbuf, start, i - start),
                                            loc, v.getElemName(), mName);
             
             // Can skip the trailing space char (if there was one)
