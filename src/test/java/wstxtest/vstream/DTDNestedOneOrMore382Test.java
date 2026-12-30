@@ -1,6 +1,5 @@
 package wstxtest.vstream;
 
-import java.io.StringReader;
 import java.util.regex.Pattern;
 
 import javax.xml.stream.*;
@@ -102,11 +101,9 @@ public class DTDNestedOneOrMore382Test
 
         XMLInputFactory2 f = getInputFactory();
         setValidating(f, true);
-        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(sb.toString()));
+        XMLStreamReader sr = constructStreamReader(f, sb.toString());
         try {
-            while (sr.hasNext()) {
-                sr.next();
-            }
+            streamAndSkip(sr);
             return true;
         } catch (XMLValidationException e) {
             return false;
