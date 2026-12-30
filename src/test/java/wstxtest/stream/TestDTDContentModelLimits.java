@@ -105,6 +105,69 @@ public class TestDTDContentModelLimits
         verifyLimitExceeded(f, XML);
     }
 
+    // Small DFAs, but follow positions are merged again for each nesting
+    // level: work has to be totalled across content models
+    @Test
+    public void testFollowPosWorkAcrossContentModels() throws XMLStreamException
+    {
+        // One such content model is fine
+        XMLStreamReader sr = constructStreamReader(getValidatingFactory(),
+                nestedContentModels(1));
+        assertTokenType(DTD, sr.next());
+        assertTokenType(START_ELEMENT, sr.next());
+        sr.close();
+
+        // but not many of them
+        verifyLimitExceeded(getValidatingFactory(), nestedContentModels(20));
+    }
+
+    // (((a|a|...|a)*,a?)*,a?)* ...
+    private String nestedContentModels(int count)
+    {
+        final int depth = 100;
+        StringBuilder model = new StringBuilder();
+        for (int i = 0; i < depth; ++i) {
+            model.append('(');
+        }
+        model.append('a');
+        for (int i = 0; i < 3000; ++i) {
+            model.append("|a");
+        }
+        model.append(")*");
+        for (int i = 1; i < depth; ++i) {
+            model.append(",a?)*");
+        }
+        StringBuilder sb = new StringBuilder("<!DOCTYPE e0 [\n");
+        for (int i = 0; i < count; ++i) {
+            sb.append("<!ELEMENT e").append(i).append(' ').append(model).append(">\n");
+        }
+        return sb.append("]><e0/>").toString();
+    }
+
+    // Few states and transitions, but each state covers most of the tokens,
+    // all with the same name: follow positions of all have to be merged
+    @Test
+    public void testMergeWorkForStates() throws XMLStreamException
+    {
+        XMLStreamReader sr = constructStreamReader(getValidatingFactory(),
+                optionalsContentModel(500));
+        assertTokenType(DTD, sr.next());
+        assertTokenType(START_ELEMENT, sr.next());
+        sr.close();
+
+        verifyLimitExceeded(getValidatingFactory(), optionalsContentModel(3400));
+    }
+
+    // (a?,a?,...,a?)
+    private String optionalsContentModel(int count)
+    {
+        StringBuilder sb = new StringBuilder("<!DOCTYPE root [\n<!ELEMENT root (a?");
+        for (int i = 1; i < count; ++i) {
+            sb.append(",a?");
+        }
+        return sb.append(")>\n]><root/>").toString();
+    }
+
     private XMLInputFactory getValidatingFactory() throws XMLStreamException
     {
         XMLInputFactory f = getNewInputFactory();

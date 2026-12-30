@@ -53,7 +53,8 @@ Project: woodstox
   for validation [GHSA-2gw5-q44w-7r43]
  (reported, fix suggested by F1Security Team HLML (@HLMLSAMDO))
 #384: Size of DFA built for DTD content models is unbounded (DTD validation)
-  (limited by new `WstxInputProperties.P_MAX_DTD_DFA_SIZE`)
+  (limited by new `WstxInputProperties.P_MAX_DTD_DFA_SIZE`: very large DTDs may now
+  be rejected when validating, raise the limit if so)
  (contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)

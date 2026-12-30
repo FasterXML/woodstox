@@ -25,6 +25,12 @@ import com.ctc.wstx.util.PrefixedName;
  */
 public final class DFAState
 {
+    /**
+     * Number of 64-bit words of follow-position sets allocated or merged
+     * that cost as much as one state or transition.
+     */
+    private final static int WORDS_PER_COST_UNIT = 1000;
+
     private final int mIndex;
     private final boolean mAccepting;
 
@@ -33,10 +39,9 @@ public final class DFAState
     private final HashMap<PrefixedName,DFAState> mNext = new HashMap<>();
 
     /**
-     * Size of the DFA (number of states plus number of transitions);
-     * only set for the initial state.
+     * Cost of the DFA, see {@link #getCost}; only set for the initial state.
      */
-    private int mSize;
+    private int mCost;
 
     /*
     ///////////////////////////////////////////////////////////
@@ -54,7 +59,7 @@ public final class DFAState
 
     /**
      * @deprecated Since 7.4 use {@link #constructDFA(ContentSpec, int)} instead:
-     *   this variant does not limit the size of the DFA
+     *   this variant does not limit the cost of the DFA
      */
     @Deprecated
     public static DFAState constructDFA(ContentSpec rootSpec)
@@ -63,16 +68,16 @@ public final class DFAState
     }
 
     /**
-     * @param maxSize Maximum size of the DFA, as the number of states plus
-     *   the number of transitions; also the maximum size, in 64-bit words,
-     *   of the (temporary) follow-position sets needed to construct it
+     * @param maxCost Maximum cost of the DFA (see {@link #getCost}); also
+     *   the maximum size, in 64-bit words, of the (temporary) follow-position
+     *   sets needed to construct it
      *
-     * @return Initial state of the DFA; or {@code null} if either size
-     *   would exceed {@code maxSize}
+     * @return Initial state of the DFA; or {@code null} if either would
+     *   exceed {@code maxCost}
      *
      * @since 7.4
      */
-    public static DFAState constructDFA(ContentSpec rootSpec, int maxSize)
+    public static DFAState constructDFA(ContentSpec rootSpec, int maxCost)
     {
         // Let's first create the real model tree:
         ModelNode modelRoot = rootSpec.rewrite();
@@ -99,7 +104,8 @@ public final class DFAState
          * number of 64-bit words against the limit, before allocating them.
          * For models of up to 64 tokens this is just the token count.
          */
-        if ((long) flen * ((flen + 63) >> 6) > maxSize) {
+        final long followPosWords = (long) flen * ((flen + 63) >> 6);
+        if (followPosWords > maxCost) {
             return null;
         }
         BitSet[] followPos = new BitSet[flen];
@@ -108,7 +114,10 @@ public final class DFAState
             followPos[i] = new BitSet(flen);
             tokenNames[i] = tokens.get(i).getName();
         }
-        dummyRoot.calcFollowPos(followPos);
+        // Merging is repeated for each nesting level, so can be much more work
+        // than allocation. Bounded for a single model (since nesting depth is
+        // limited too), but has to be included in cost to bound the total
+        long words = followPosWords + dummyRoot.calcFollowPos(followPos);
 
         /* And then we can calculate DFA stuff. First step is to get
          * firstpos set for the root node, for creating the first
@@ -124,16 +133,20 @@ public final class DFAState
 
         int i = 0;
         long transitions = 0L;
+        long cost = 0L;
         while (i < stateList.size()) {
             DFAState curr = stateList.get(i++);
-            curr.calcNext(tokenNames, followPos, stateList, stateMap);
+            // Work for a single state is bounded by size of follow-position sets,
+            // so enough to check cost after each state
+            words += curr.calcNext(tokenNames, followPos, stateList, stateMap);
             // Subset construction is exponential in the worst case
             transitions += curr.mNext.size();
-            if (stateList.size() + transitions > maxSize) {
+            cost = stateList.size() + transitions + (words / WORDS_PER_COST_UNIT);
+            if (cost > maxCost) {
                 return null;
             }
         }
-        firstState.mSize = (int) (stateList.size() + transitions);
+        firstState.mCost = (int) cost;
 
         // DEBUG:
         /*
@@ -161,14 +174,15 @@ public final class DFAState
     }
 
     /**
-     * @return Size of the DFA (number of states plus number of transitions),
-     *   if this is its initial state (as returned by {@link #constructDFA});
+     * @return Cost of the DFA: number of states plus number of transitions,
+     *   plus work done on follow-position sets (1 per 1000 64-bit words);
+     *   if this is its initial state (as returned by {@link #constructDFA}),
      *   0 otherwise
      *
      * @since 7.4
      */
-    int getSize() {
-        return mSize;
+    int getCost() {
+        return mCost;
     }
 
     public DFAState findNext(PrefixedName elemName) {
@@ -184,7 +198,11 @@ public final class DFAState
         return names;
     }
 
-    public void calcNext(PrefixedName[] tokenNames, BitSet[] tokenFPs,
+    /**
+     * @return Amount of work done, as the number of 64-bit words of
+     *   follow-position sets merged
+     */
+    public long calcNext(PrefixedName[] tokenNames, BitSet[] tokenFPs,
                          List<DFAState> stateList, Map<BitSet,DFAState> stateMap)
     {
         // Need to loop over all included tokens, and find groups of said tokens
@@ -193,6 +211,7 @@ public final class DFAState
         LinkedHashMap<PrefixedName,BitSet> groups = new LinkedHashMap<>();
         // Names whose group is a private copy, as opposed to a shared follow set
         Set<PrefixedName> copied = new HashSet<>();
+        long words = 0L;
         BitSet tokenSet = mTokenSet;
         // Only needed once, so drop the reference:
         mTokenSet = null;
@@ -217,6 +236,7 @@ public final class DFAState
                 groups.put(tokenName, nextGroup);
             }
             nextGroup.or(tokenFPs[ix]);
+            words += (tokenFPs[ix].length() + 63) >> 6;
         }
 
         for (Map.Entry<PrefixedName,BitSet> en : groups.entrySet()) {
@@ -230,6 +250,7 @@ public final class DFAState
             }
             mNext.put(en.getKey(), next);
         }
+        return words;
     }
 
     /*

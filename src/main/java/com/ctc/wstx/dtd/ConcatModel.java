@@ -82,11 +82,11 @@ public class ConcatModel
     }
 
     @Override
-    public void calcFollowPos(BitSet[] followPosSets)
+    public long calcFollowPos(BitSet[] followPosSets)
     {
         // Let's let sub-models do what they need to do
-        mLeftModel.calcFollowPos(followPosSets);
-        mRightModel.calcFollowPos(followPosSets);
+        long work = mLeftModel.calcFollowPos(followPosSets)
+                + mRightModel.calcFollowPos(followPosSets);
 
         /* And then we can calculate follower sets between left and
          * right sub models; so that left model's last position entries
@@ -98,11 +98,7 @@ public class ConcatModel
         BitSet toAddTo = new BitSet();
         mLeftModel.addLastPos(toAddTo);
 
-        int ix = 0; // need to/can skip the null entry (index 0) 
-        while ((ix = toAddTo.nextSetBit(ix+1)) >= 0) {
-            // Ok; so token at this index needs to have follow positions added...
-            followPosSets[ix].or(foll);
-        }
+        return work + addFollowPos(followPosSets, toAddTo, foll);
     }
 
     @Override

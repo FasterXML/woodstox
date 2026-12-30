@@ -172,11 +172,11 @@ public class FullDTDReader
     boolean mUsesPredefdEntities = false;
 
     /**
-     * Total size of DFAs constructed so far for the content models of
+     * Total cost of DFAs constructed so far for the content models of
      * this subset; checked against
      * {@link com.ctc.wstx.api.WstxInputProperties#P_MAX_DTD_DFA_SIZE}.
      */
-    int mDfaSize = 0;
+    int mDfaCost = 0;
 
     /*
     ///////////////////////////////////////////////////////////
@@ -3094,12 +3094,12 @@ public class FullDTDReader
             return val;
         }
         final int maxSize = mConfig.getMaxDtdDfaSize();
-        DFAState dfa = DFAState.constructDFA(spec, maxSize - mDfaSize);
+        DFAState dfa = DFAState.constructDFA(spec, maxSize - mDfaCost);
         if (dfa == null) {
             throw constructLimitViolation("Maximum DTD content model size (WstxInputProperties.P_MAX_DTD_DFA_SIZE)",
                     maxSize);
         }
-        mDfaSize += dfa.getSize();
+        mDfaCost += dfa.getCost();
         return new DFAValidator(dfa);
     }
 

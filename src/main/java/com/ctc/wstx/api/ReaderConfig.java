@@ -52,7 +52,8 @@ public final class ReaderConfig
     /**
      * Default value for {@link WstxInputProperties#P_MAX_DTD_DFA_SIZE}.
      * Real-world DTDs stay well below this: JATS 1.3 Archiving needs
-     * about 17,300, TEI-all about 16,200 and DocBook 4.5 about 14,100.
+     * about 26,600 (with MathML 3), DocBook 4.5 about 14,100 and TEI-all
+     * about 13,000.
      *
      * @since 7.4
      */
