@@ -273,3 +273,9 @@ Joe Jensen (@joejensen)
 * Reported #308: Regression in `NonNsStreamWriter` which causes erroneous `WstxOutputException`
    ("trying to write attribute '***' twice")
  (7.2.2)
+
+F1Security Team HLML (@HLMLSAMDO)
+
+* Reported, suggested fix for #382: Excessive memory use when compiling DTD content
+  models with nested '+' groups for validation [GHSA-2gw5-q44w-7r43]
+ (7.4.0)
