@@ -88,8 +88,7 @@ public class SeqContentSpec
             return new OptionalModel(model);
         }
         if (mArity == '+') {
-            return new ConcatModel(model,
-                                   new StarModel(model.cloneModel()));
+            return new OneOrMoreModel(model);
         }
         return model;
     }

@@ -222,7 +222,7 @@ public class TestSymbolTable
      * Returns 2^blocks names "x" + blocks of "Aa"/"BB"; these share
      * both the first character and the multiply-31 hash of the rest.
      */
-    static String[] collidingNames(int blocks)
+    public static String[] collidingNames(int blocks)
     {
         String[] names = new String[1 << blocks];
         for (int i = 0; i < names.length; ++i) {
