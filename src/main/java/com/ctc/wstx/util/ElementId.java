@@ -102,6 +102,10 @@ public final class ElementId
     
     public boolean isDefined() { return mDefined; }
 
+    /**
+     * @deprecated since 7.4; not used by {@link ElementIdMap} any more.
+     */
+    @Deprecated
     public boolean idMatches(char[] buf, int start, int len)
     {
         if (mIdValue.length() != len) {
@@ -122,6 +126,10 @@ public final class ElementId
         return true;
     }
 
+    /**
+     * @deprecated since 7.4; not used by {@link ElementIdMap} any more.
+     */
+    @Deprecated
     public boolean idMatches(String idStr)
     {
         return mIdValue.equals(idStr);

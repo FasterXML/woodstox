@@ -31,15 +31,10 @@ import javax.xml.stream.Location;
  * that all referenced id values are defined, and that none are defined
  * more than once.
  *<p>
- * Note: there are 2 somewhat distinct usage modes, by DTDValidator and
- * by MSV-based validators. 
- * DTDs pass raw character arrays, whereas
- * MSV-based validators operate on Strings. This is the main reason
- * for 2 distinct sets of methods.
+ * Used by both DTDValidator and MSV-based validators.
  *<p>
  * Entries are kept in a {@link HashMap}, which copes with (possibly
- * maliciously) colliding String keys. Hash codes passed by callers
- * are not used any more.
+ * maliciously) colliding String keys.
  */
 
 public final class ElementIdMap
@@ -66,8 +61,7 @@ public final class ElementIdMap
     protected ElementId mTail;
 
     /**
-     * Seed for {@link #calcHash}; only retained for callers that calculate
-     * hash codes.
+     * Only retained for {@link #getHashSeed}
      */
     protected final int mHashSeed;
 
@@ -93,8 +87,10 @@ public final class ElementIdMap
     }
 
     /**
-     * Returns the random seed to use with {@link #calcHash}.
+     * @deprecated since 7.4; retained for binary compatibility. Hash codes
+     *   are not used by this class any more.
      */
+    @Deprecated
     public int getHashSeed() { return mHashSeed; }
 
     /*
@@ -116,15 +112,7 @@ public final class ElementIdMap
      * Method called when a reference to id is encountered. If so, need
      * to check if specified id entry (ref or definiton) exists; and if not,
      * to add a reference marker.
-     *
-     * @param hash Not used
      */
-    public ElementId addReferenced(char[] buffer, int start, int len, int hash,
-                                   Location loc, PrefixedName elemName, PrefixedName attrName)
-    {
-        return addReferenced(new String(buffer, start, len), loc, elemName, attrName);
-    }
-
     public ElementId addReferenced(String idStr,
                                    Location loc, PrefixedName elemName, PrefixedName attrName)
     {
@@ -145,21 +133,25 @@ public final class ElementIdMap
     }
 
     /**
+     * @deprecated since 7.4; retained for binary compatibility. Use
+     *   {@link #addReferenced(String, Location, PrefixedName, PrefixedName)}:
+     *   <code>hash</code> is not used any more.
+     */
+    @Deprecated
+    public ElementId addReferenced(char[] buffer, int start, int len, int hash,
+                                   Location loc, PrefixedName elemName, PrefixedName attrName)
+    {
+        return addReferenced(new String(buffer, start, len), loc, elemName, attrName);
+    }
+
+    /**
      * Method called when an id definition is encountered. If so, need
      * to check if specified id entry (ref or definiton) exists. If not,
      * need to add the definition marker. If it does exist, need to
      * 'upgrade it', if it was a reference marker; otherwise need to
      * just return the old entry, and expect caller to check for dups
      * and report the error.
-     *
-     * @param hash Not used
      */
-    public ElementId addDefined(char[] buffer, int start, int len, int hash,
-                                Location loc, PrefixedName elemName, PrefixedName attrName)
-    {
-        return addDefined(new String(buffer, start, len), loc, elemName, attrName);
-    }
-
     public ElementId addDefined(String idStr,
                                 Location loc, PrefixedName elemName, PrefixedName attrName)
     {
@@ -177,66 +169,55 @@ public final class ElementIdMap
     }
 
     /**
-     * Implementation of a hashing method for variable length
-     * Strings. Most of the time intention is that this calculation
-     * is done by caller during parsing, not here; however, sometimes
-     * it needs to be done for parsed "String" too.
-     *<p>
-     * Seed and finalizer match {@link SymbolTable#calcHash}. Not used by this
-     * class itself.
-     *
-     * @param len Length of String; has to be at least 1 (caller guarantees
-     *   this pre-condition)
-     * @param seed Per-table seed obtained from {@link #getHashSeed()}
+     * @deprecated since 7.4; retained for binary compatibility. Use
+     *   {@link #addDefined(String, Location, PrefixedName, PrefixedName)}:
+     *   <code>hash</code> is not used any more.
      */
-    @SuppressWarnings("cast")
+    @Deprecated
+    public ElementId addDefined(char[] buffer, int start, int len, int hash,
+                                Location loc, PrefixedName elemName, PrefixedName attrName)
+    {
+        return addDefined(new String(buffer, start, len), loc, elemName, attrName);
+    }
+
+    /**
+     * @deprecated since 7.4; retained for binary compatibility. Hash codes
+     *   are not used by this class any more.
+     */
+    @Deprecated
     public static int calcHash(char[] buffer, int start, int len, int seed)
     {
-        int hash = seed ^ (int) buffer[start];
-        for (int i = 1; i < len; ++i) {
-            hash = (hash * 31) + (int) buffer[start+i];
-        }
-        return SymbolTable.finalizeHash(hash);
+        return SymbolTable.calcHash(buffer, start, len, seed);
     }
 
-    @SuppressWarnings("cast")
+    /**
+     * @deprecated since 7.4; retained for binary compatibility. Hash codes
+     *   are not used by this class any more.
+     */
+    @Deprecated
     public static int calcHash(String key, int seed)
     {
-        int hash = seed ^ (int) key.charAt(0);
-        for (int i = 1, len = key.length(); i < len; ++i) {
-            hash = (hash * 31) + (int) key.charAt(i);
-        }
-        return SymbolTable.finalizeHash(hash);
+        return SymbolTable.calcHash(key, seed);
     }
 
     /**
-     * @deprecated since 7.2; retained for binary compatibility. Use
-     *   {@link #calcHash(char[], int, int, int)} with {@link #getHashSeed()}.
+     * @deprecated since 7.2; retained for binary compatibility. Hash codes
+     *   are not used by this class any more.
      */
     @Deprecated
-    @SuppressWarnings("cast")
     public static int calcHash(char[] buffer, int start, int len)
     {
-        int hash = (int) buffer[start];
-        for (int i = 1; i < len; ++i) {
-            hash = (hash * 31) + (int) buffer[start+i];
-        }
-        return hash;
+        return SymbolTable.calcHash(buffer, start, len);
     }
 
     /**
-     * @deprecated since 7.2; retained for binary compatibility. Use
-     *   {@link #calcHash(String, int)} with {@link #getHashSeed()}.
+     * @deprecated since 7.2; retained for binary compatibility. Hash codes
+     *   are not used by this class any more.
      */
     @Deprecated
-    @SuppressWarnings("cast")
     public static int calcHash(String key)
     {
-        int hash = (int) key.charAt(0);
-        for (int i = 1, len = key.length(); i < len; ++i) {
-            hash = (hash * 31) + (int) key.charAt(i);
-        }
-        return hash;
+        return SymbolTable.calcHash(key);
     }
 
     /*
