@@ -67,8 +67,7 @@ public class TokenContentSpec
             return new OptionalModel(model);
         }
         if (mArity == '+') {
-            return new ConcatModel(model,
-                                   new StarModel(new TokenModel(mElemName)));
+            return new OneOrMoreModel(model);
         }
         return model;
     }
