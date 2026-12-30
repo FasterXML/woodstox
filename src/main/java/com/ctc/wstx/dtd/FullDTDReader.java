@@ -508,7 +508,25 @@ public class FullDTDReader
                                                   boolean inclPEs)
         throws IOException, XMLStreamException
     {
-        ReaderConfig cfg = ReaderConfig.createFullDefaults();
+        return flattenExternalSubset(src, flattenWriter, ReaderConfig.createFullDefaults(),
+                inclComments, inclConditionals, inclPEs);
+    }
+
+    /**
+     * Variant that takes configuration to use for reading the external subset:
+     * needed, for example, to change limits like
+     * {@link com.ctc.wstx.api.WstxInputProperties#P_MAX_DTD_DFA_SIZE}.
+     *
+     * @param cfg Configuration to use; not modified
+     *
+     * @since 7.4
+     */
+    public static DTDSubset flattenExternalSubset(WstxInputSource src, Writer flattenWriter,
+                                                  ReaderConfig cfg,
+                                                  boolean inclComments, boolean inclConditionals,
+                                                  boolean inclPEs)
+        throws IOException, XMLStreamException
+    {
         // Need to create a non-shared copy to populate symbol table field
         cfg = cfg.createNonShared(new SymbolTable());
 

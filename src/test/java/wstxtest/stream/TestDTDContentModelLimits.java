@@ -1,9 +1,20 @@
 package wstxtest.stream;
 
+import java.io.StringReader;
+import java.io.StringWriter;
+
 import javax.xml.stream.*;
 
-import com.ctc.wstx.api.WstxInputProperties;
+import org.codehaus.stax2.validation.XMLValidationSchema;
+import org.codehaus.stax2.validation.XMLValidationSchemaFactory;
 import org.junit.jupiter.api.Test;
+
+import com.ctc.wstx.api.ReaderConfig;
+import com.ctc.wstx.api.WstxInputProperties;
+import com.ctc.wstx.dtd.FullDTDReader;
+import com.ctc.wstx.io.DefaultInputResolver;
+import com.ctc.wstx.io.WstxInputSource;
+import com.ctc.wstx.cfg.XmlConsts;
 
 /**
  * Tests that verify that the size of DFAs built for DTD content models
@@ -16,16 +27,8 @@ public class TestDTDContentModelLimits
     @Test
     public void testExponentialContentModel() throws XMLStreamException
     {
-        // ((a|b)*, a, (a|b), ..., (a|b)): DFA needs 2^(n+1) states
-        StringBuilder sb = new StringBuilder("((a|b)*,a");
-        for (int i = 0; i < 16; ++i) {
-            sb.append(",(a|b)");
-        }
-        sb.append(')');
         final String XML = "<!DOCTYPE root [\n"
-                +"<!ELEMENT root "+sb+">\n"
-                +"<!ELEMENT a EMPTY>\n"
-                +"<!ELEMENT b EMPTY>\n"
+                +exponentialDTD()
                 +"]><root/>";
 
         // Fails when validating, with the default limit
@@ -166,6 +169,64 @@ public class TestDTDContentModelLimits
             sb.append(",a?");
         }
         return sb.append(")>\n]><root/>").toString();
+    }
+
+    // Limit has to be configurable when loading DTD via schema factory, too
+    @Test
+    public void testLimitViaSchemaFactory() throws XMLStreamException
+    {
+        final String PROP = WstxInputProperties.P_MAX_DTD_DFA_SIZE;
+        XMLValidationSchemaFactory f = XMLValidationSchemaFactory.newInstance(
+                XMLValidationSchema.SCHEMA_ID_DTD);
+        assertTrue(f.isPropertySupported(PROP));
+        assertEquals(Integer.valueOf(ReaderConfig.DEFAULT_MAX_DTD_DFA_SIZE), f.getProperty(PROP));
+        try {
+            f.createSchema(new StringReader(exponentialDTD()));
+            fail("Should have failed with DTD content model size limit");
+        } catch (XMLStreamException e) {
+            verifyException(e, "Maximum DTD content model size");
+        }
+
+        assertTrue(f.setProperty(PROP, 1000000));
+        assertEquals(Integer.valueOf(1000000), f.getProperty(PROP));
+        assertNotNull(f.createSchema(new StringReader(exponentialDTD())));
+    }
+
+    // ... as well as when flattening
+    @Test
+    public void testLimitWhenFlattening() throws Exception
+    {
+        ReaderConfig cfg = ReaderConfig.createFullDefaults();
+        try {
+            flatten(cfg);
+            fail("Should have failed with DTD content model size limit");
+        } catch (XMLStreamException e) {
+            verifyException(e, "Maximum DTD content model size");
+        }
+
+        cfg.setMaxDtdDfaSize(1000000);
+        String flattened = flatten(cfg);
+        assertTrue(flattened.contains("<!ELEMENT root"));
+        assertTrue(flattened.contains("<!ELEMENT b EMPTY>"));
+    }
+
+    private String flatten(ReaderConfig cfg) throws Exception
+    {
+        WstxInputSource src = DefaultInputResolver.sourceFromString(null, cfg,
+                "[dtd]", XmlConsts.XML_V_UNKNOWN, exponentialDTD());
+        StringWriter sw = new StringWriter();
+        FullDTDReader.flattenExternalSubset(src, sw, cfg, true, true, true);
+        return sw.toString();
+    }
+
+    private String exponentialDTD()
+    {
+        // ((a|b)*, a, (a|b), ..., (a|b)): DFA needs 2^(n+1) states
+        StringBuilder sb = new StringBuilder("<!ELEMENT root ((a|b)*,a");
+        for (int i = 0; i < 16; ++i) {
+            sb.append(",(a|b)");
+        }
+        return sb.append(")>\n<!ELEMENT a EMPTY>\n<!ELEMENT b EMPTY>\n").toString();
     }
 
     private XMLInputFactory getValidatingFactory() throws XMLStreamException
