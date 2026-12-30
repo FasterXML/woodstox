@@ -165,6 +165,30 @@ public class TestSaxProperties extends BaseWstxTest
         }
     }
 
+    // DTD cached by a parser that read external parameter entities must not be
+    // used by another one (of the same factory) that does not support them
+    @Test
+    public void testExternalParameterEntitiesNotFromCachedDtd() throws Exception
+    {
+        final String doc = "<!DOCTYPE root SYSTEM \""
+                +getClass().getResource("external-subset-with-pe.dtd")+"\"><root />";
+        WstxSAXParserFactory f = new WstxSAXParserFactory();
+        MyHandler h = new MyHandler();
+        f.newSAXParser().parse(new InputSource(new StringReader(doc)), h);
+        assertEquals("Should have defaulted attribute from external parameter entity",
+                1, h._attrs);
+
+        XMLReader r = f.newSAXParser().getXMLReader();
+        r.setFeature(EXTERNAL_PARAMETER_ENTITIES, false);
+        r.setContentHandler(new MyHandler());
+        try {
+            r.parse(new InputSource(new StringReader(doc)));
+            fail("Should not resolve external parameter entity");
+        } catch (SAXException e) {
+            verifyException(e, "isSupportingExternalEntities");
+        }
+    }
+
     // Positive control: without secure processing the external subset is
     // read and its defaulted attribute applied
     @Test

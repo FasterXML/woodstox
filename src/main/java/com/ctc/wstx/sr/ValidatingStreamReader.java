@@ -545,6 +545,10 @@ public class ValidatingStreamReader
               * type is verified only if it's enabled
               */
              | CFG_XMLID_TYPING
+             /* And DTD may contain declarations from external parameter
+              * entities, only to be read if external entities are supported
+              */
+             | CFG_SUPPORT_EXTERNAL_ENTITIES
              );
         URI sysRef = (sysId == null || sysId.length() == 0) ? null :
             resolveExtSubsetPath(sysId);

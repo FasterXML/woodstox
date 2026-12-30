@@ -19,7 +19,8 @@ Project: woodstox
   (documents with external DTD subset now fail with secure processing, unless
    `XMLConstants.ACCESS_EXTERNAL_DTD` is explicitly set to allow access, or
    custom resolver is used; property now also supported via SAX parser)
-  (also do not use cached DTDs when external DTD access is restricted)
+  (also do not use cached DTDs when external DTD access is restricted, or
+   ones read with different "support external entities" setting)
  (contributed by @aizu-m)
 #350: DTD-defaulted `xmlns` declarations bypass reserved prefix/URI constraints
   (also fix unformatted "{0}" in related error messages; and do not expose
