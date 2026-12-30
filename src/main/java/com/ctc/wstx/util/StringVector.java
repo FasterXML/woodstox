@@ -16,7 +16,8 @@ public final class StringVector
     private int mSize;
 
     /**
-     * Minimum size at which {@link #findLastFromMap} and
+     * Minimum size (in Strings, so twice the number of key/value pairs)
+     * at which {@link #findLastFromMap} and
      * {@link #findLastNonInterned} use {@link #mKeyIndex} instead of
      * scanning all entries.
      */
@@ -300,11 +301,14 @@ public final class StringVector
      *   false if entries should be scanned instead
      */
     private boolean hasKeyIndex() {
-        if (mKeyIndex != null) {
-            return true;
-        }
-        // Only worth it for big vectors; and only valid if used as a Map
-        if (mSize < MIN_SIZE_FOR_INDEX || (mSize & 1) != 0) {
+        // Size check first, to minimize overhead for (common) small vectors
+        return (mSize >= MIN_SIZE_FOR_INDEX)
+                && (mKeyIndex != null || buildKeyIndex());
+    }
+
+    private boolean buildKeyIndex() {
+        // Only valid if used as a Map
+        if ((mSize & 1) != 0) {
             return false;
         }
         mKeyIndex = new HashMap<String,Integer>(mSize);
