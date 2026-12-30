@@ -242,13 +242,16 @@ public final class WstxInputProperties
 
     /**
      * Property of type {@link java.lang.Integer}:
-     * defines the budget for the DFAs constructed for the content models of
+     * defines maximum total size (number of states plus number of
+     * transitions) of the DFAs constructed for the content models of all
      * element declarations in a DTD subset, when validating against the DTD.
-     * It is spent, per content model, on the number of states plus the number
-     * of transitions of its DFA, and on the follow-position sets needed to
-     * construct them. Content models that are not deterministic may need a
-     * DFA exponential in their length, and the follow-position sets are
-     * quadratic in the number of element names of a single model.
+     * Content models that are not deterministic may need a DFA exponential
+     * in their length.
+     *<p>
+     * A content model is also rejected if the temporary follow-position sets
+     * needed to construct its DFA (quadratic in the number of element names
+     * in the model) would take more 64-bit words than what remains of
+     * the limit; but these do not count towards the total.
      *
      * @since 7.4
      */

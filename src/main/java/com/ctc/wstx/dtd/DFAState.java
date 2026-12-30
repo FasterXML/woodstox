@@ -52,19 +52,23 @@ public final class DFAState
         mTokenSet = tokenSet;
     }
 
+    /**
+     * @deprecated Since 7.4 use {@link #constructDFA(ContentSpec, int)} instead:
+     *   this variant does not limit the size of the DFA
+     */
+    @Deprecated
     public static DFAState constructDFA(ContentSpec rootSpec)
     {
         return constructDFA(rootSpec, Integer.MAX_VALUE);
     }
 
     /**
-     * @param maxSize Budget for building the DFA, spent on the number of
-     *   states plus the number of transitions, and on the follow-position
-     *   sets needed to construct them (which are quadratic in the number
-     *   of tokens of the content model)
+     * @param maxSize Maximum size of the DFA, as the number of states plus
+     *   the number of transitions; also the maximum size, in 64-bit words,
+     *   of the (temporary) follow-position sets needed to construct it
      *
-     * @return Initial state of the DFA; or {@code null} if building it
-     *   would cost more than {@code maxSize}
+     * @return Initial state of the DFA; or {@code null} if either size
+     *   would exceed {@code maxSize}
      *
      * @since 7.4
      */
@@ -92,8 +96,8 @@ public final class DFAState
         int flen = tokens.size();
         /* One follow-position set of flen bits is allocated per token, so
          * both the memory needed here and the cost of calcFollowPos() are
-         * quadratic in the number of tokens: charge the number of 64-bit
-         * words to allocate against the budget, before allocating them.
+         * quadratic in the number of tokens: check the number of 64-bit
+         * words needed against the limit, before allocating them.
          * For models of ordinary width this is just the token count.
          */
         if ((long) flen * ((flen + 63) >> 6) > maxSize) {
@@ -188,6 +192,8 @@ public final class DFAState
         // (all tokens with the same name). Single pass, grouped by name in
         // order of first occurrence, so cost is linear in the size of the set
         LinkedHashMap<PrefixedName,BitSet> groups = new LinkedHashMap<>();
+        // Names whose group is a private copy, as opposed to a shared follow set
+        Set<PrefixedName> copied = new HashSet<>();
         BitSet tokenSet = mTokenSet;
         // No need to keep the reference to it, though:
         mTokenSet = null;
@@ -200,16 +206,18 @@ public final class DFAState
             if (tokenName == null) {
                 continue;
             }
-            // Follow sets are shared and never modified, so copy only when
-            // merging tokens that have the same name
+            // Follow sets are shared and must not be modified, so copy when
+            // first merging tokens that have the same name (but only then)
             BitSet nextGroup = groups.get(tokenName);
             if (nextGroup == null) {
-                nextGroup = tokenFPs[ix];
-            } else {
-                nextGroup = (BitSet) nextGroup.clone();
-                nextGroup.or(tokenFPs[ix]);
+                groups.put(tokenName, tokenFPs[ix]);
+                continue;
             }
-            groups.put(tokenName, nextGroup);
+            if (copied.add(tokenName)) {
+                nextGroup = (BitSet) nextGroup.clone();
+                groups.put(tokenName, nextGroup);
+            }
+            nextGroup.or(tokenFPs[ix]);
         }
 
         for (Map.Entry<PrefixedName,BitSet> en : groups.entrySet()) {

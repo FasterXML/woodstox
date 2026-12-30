@@ -1,7 +1,5 @@
 package wstxtest.stream;
 
-import java.io.StringReader;
-
 import javax.xml.stream.*;
 
 import com.ctc.wstx.api.WstxInputProperties;
@@ -36,16 +34,16 @@ public class TestDTDContentModelLimits
 
         // but can be raised
         f.setProperty(WstxInputProperties.P_MAX_DTD_DFA_SIZE, 1000000);
-        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(XML));
+        XMLStreamReader sr = constructStreamReader(f, XML);
         assertTokenType(DTD, sr.next());
         assertTokenType(START_ELEMENT, sr.next());
         sr.close();
 
         // and content models are not compiled when not validating
         f = getNewInputFactory();
-        f.setProperty(XMLInputFactory.SUPPORT_DTD, true);
-        f.setProperty(XMLInputFactory.IS_VALIDATING, false);
-        sr = f.createXMLStreamReader(new StringReader(XML));
+        setSupportDTD(f, true);
+        setValidating(f, false);
+        sr = constructStreamReader(f, XML);
         assertTokenType(DTD, sr.next());
         assertTokenType(START_ELEMENT, sr.next());
         assertTokenType(END_ELEMENT, sr.next());
@@ -98,10 +96,8 @@ public class TestDTDContentModelLimits
 
         // Fine with default limit
         XMLInputFactory f = getValidatingFactory();
-        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(XML));
-        while (sr.hasNext()) {
-            sr.next();
-        }
+        XMLStreamReader sr = constructStreamReader(f, XML);
+        streamAndSkip(sr);
         sr.close();
 
         // Each content model fits in 10, but both together do not
@@ -109,22 +105,20 @@ public class TestDTDContentModelLimits
         verifyLimitExceeded(f, XML);
     }
 
-    private XMLInputFactory getValidatingFactory()
+    private XMLInputFactory getValidatingFactory() throws XMLStreamException
     {
         XMLInputFactory f = getNewInputFactory();
-        f.setProperty(XMLInputFactory.SUPPORT_DTD, true);
-        f.setProperty(XMLInputFactory.IS_VALIDATING, true);
+        setSupportDTD(f, true);
+        setValidating(f, true);
         return f;
     }
 
     private void verifyLimitExceeded(XMLInputFactory f, String xml)
         throws XMLStreamException
     {
-        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(xml));
+        XMLStreamReader sr = constructStreamReader(f, xml);
         try {
-            while (sr.hasNext()) {
-                sr.next();
-            }
+            streamAndSkip(sr);
             fail("Should have failed with DTD content model size limit");
         } catch (XMLStreamException e) {
             verifyException(e, "Maximum DTD content model size");
