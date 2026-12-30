@@ -545,11 +545,15 @@ public class ValidatingStreamReader
               * type is verified only if it's enabled
               */
              | CFG_XMLID_TYPING
-             /* And DTD may contain declarations from external parameter
-              * entities, only to be read if external entities are supported
-              */
-             | CFG_SUPPORT_EXTERNAL_ENTITIES
              );
+        /* And DTD may contain declarations from external parameter entities,
+         * only to be read if external entities are supported. Must use current
+         * setting (same as entity expansion), as it may have been changed
+         * since construction of this reader.
+         */
+        if (mConfig.willSupportExternalEntities()) {
+            significantFlags |= CFG_SUPPORT_EXTERNAL_ENTITIES;
+        }
         URI sysRef = (sysId == null || sysId.length() == 0) ? null :
             resolveExtSubsetPath(sysId);
 

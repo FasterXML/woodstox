@@ -356,6 +356,31 @@ public class TestExternalDTD
         }
     }
 
+    // Support for external entities may also be changed via reader, after its
+    // construction: cached DTD must match the current setting
+    @Test
+    public void testCachedDtdWithEntitySupportChangedViaReader()
+        throws IOException, XMLStreamException
+    {
+        final String sysId = getClass().getResource("/wstxtest/sax/external-subset-with-pe.dtd").toString();
+        final String doc = "<!DOCTYPE root SYSTEM '"+sysId+"'><root />";
+
+        // First: DTD cached with support enabled, then disabled via reader
+        XMLInputFactory2 f = getFactory();
+        assertEquals(1, attrCountOfRoot(f.createXMLStreamReader(new StringReader(doc))));
+        XMLStreamReader2 sr = (XMLStreamReader2) f.createXMLStreamReader(new StringReader(doc));
+        sr.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+        verifyExternalEntityDenied(sr);
+
+        // Then: enabled via reader, must not affect readers with support disabled
+        f = getFactory();
+        setSupportExternalEntities(f, false);
+        sr = (XMLStreamReader2) f.createXMLStreamReader(new StringReader(doc));
+        sr.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.TRUE);
+        assertEquals(1, attrCountOfRoot(sr));
+        verifyExternalEntityDenied(f.createXMLStreamReader(new StringReader(doc)));
+    }
+
     /*
     ////////////////////////////////////////
     // Private methods
@@ -388,6 +413,23 @@ public class TestExternalDTD
             verifyException(e, DTD1);
             verifyException(e, "not allowed");
             verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
+        }
+    }
+
+    private int attrCountOfRoot(XMLStreamReader sr) throws XMLStreamException
+    {
+        assertTokenType(DTD, sr.next());
+        assertTokenType(START_ELEMENT, sr.next());
+        return sr.getAttributeCount();
+    }
+
+    private void verifyExternalEntityDenied(XMLStreamReader sr)
+    {
+        try {
+            attrCountOfRoot(sr);
+            fail("Should not resolve external parameter entity");
+        } catch (XMLStreamException e) {
+            verifyException(e, XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES);
         }
     }
 
