@@ -211,7 +211,8 @@ public class DTDSchemaFactory
      *   and are handled by {@link #mReaderConfig}
      */
     private static boolean isReaderProperty(String propName) {
-        return WstxInputProperties.P_MAX_DTD_DFA_SIZE.equals(propName);
+        return WstxInputProperties.P_MAX_DTD_DFA_SIZE.equals(propName)
+                || WstxInputProperties.P_MAX_DTD_DEPTH.equals(propName);
     }
 
     private ReaderConfig createPrivateReaderConfig()

@@ -128,8 +128,8 @@ public final class DFAState
         DFAState firstState = new DFAState(0, initial);
         ArrayList<DFAState> stateList = new ArrayList<DFAState>();
         stateList.add(firstState);
-        HashMap<BitSet,DFAState> stateMap = new HashMap<BitSet,DFAState>();
-        stateMap.put(initial, firstState);
+        HashMap<TokenSetKey,DFAState> stateMap = new HashMap<>();
+        stateMap.put(new TokenSetKey(initial), firstState);
 
         int i = 0;
         long transitions = 0L;
@@ -202,8 +202,8 @@ public final class DFAState
      * @return Amount of work done, as the number of 64-bit words of
      *   follow-position sets merged
      */
-    public long calcNext(PrefixedName[] tokenNames, BitSet[] tokenFPs,
-                         List<DFAState> stateList, Map<BitSet,DFAState> stateMap)
+    long calcNext(PrefixedName[] tokenNames, BitSet[] tokenFPs,
+                  List<DFAState> stateList, Map<TokenSetKey,DFAState> stateMap)
     {
         // Need to loop over all included tokens, and find groups of said tokens
         // (all tokens with the same name). Single pass, grouped by name in
@@ -242,11 +242,12 @@ public final class DFAState
         for (Map.Entry<PrefixedName,BitSet> en : groups.entrySet()) {
             BitSet nextGroup = en.getValue();
             // Ok; is it a new group?
-            DFAState next = stateMap.get(nextGroup);
+            TokenSetKey key = new TokenSetKey(nextGroup);
+            DFAState next = stateMap.get(key);
             if (next == null) { // yup!
                 next = new DFAState(stateList.size(), nextGroup);
                 stateList.add(next);
-                stateMap.put(nextGroup, next);
+                stateMap.put(key, next);
             }
             mNext.put(en.getKey(), next);
         }

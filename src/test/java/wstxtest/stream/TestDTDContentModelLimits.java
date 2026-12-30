@@ -2,11 +2,13 @@ package wstxtest.stream;
 
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.time.Duration;
 
 import javax.xml.stream.*;
 
 import org.codehaus.stax2.validation.XMLValidationSchema;
 import org.codehaus.stax2.validation.XMLValidationSchemaFactory;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import com.ctc.wstx.api.ReaderConfig;
@@ -169,6 +171,45 @@ public class TestDTDContentModelLimits
             sb.append(",a?");
         }
         return sb.append(")>\n]><root/>").toString();
+    }
+
+    // Token sets of states may be made to have the same `BitSet.hashCode()`:
+    // must not make looking up states linear (takes hours if so)
+    @Test
+    public void testCollidingTokenSets() throws XMLStreamException
+    {
+        // Two copies of the same 63 token model: bits of the second one are in
+        // the next 64-bit word, shifted by one, and cancel out those of the first
+        StringBuilder sb = new StringBuilder("((a|b)*,a");
+        for (int i = 0; i < 30; ++i) {
+            sb.append(",(a|b)");
+        }
+        sb.append(')');
+        final String XML = "<!DOCTYPE root [\n"
+                +"<!ELEMENT root ("+sb+"|"+sb+")>\n"
+                +"]><root/>";
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(30),
+                () -> verifyLimitExceeded(getValidatingFactory(), XML));
+    }
+
+    @Test
+    public void testMaxDepthViaSchemaFactory() throws XMLStreamException
+    {
+        final String PROP = WstxInputProperties.P_MAX_DTD_DEPTH;
+        final String DTD_SRC = "<!ELEMENT root ((((a,b)))) >\n";
+        XMLValidationSchemaFactory f = XMLValidationSchemaFactory.newInstance(
+                XMLValidationSchema.SCHEMA_ID_DTD);
+        assertTrue(f.isPropertySupported(PROP));
+        assertEquals(Integer.valueOf(ReaderConfig.DEFAULT_MAX_DTD_DEPTH), f.getProperty(PROP));
+        assertNotNull(f.createSchema(new StringReader(DTD_SRC)));
+
+        assertTrue(f.setProperty(PROP, 2));
+        try {
+            f.createSchema(new StringReader(DTD_SRC));
+            fail("Should have failed with DTD depth limit");
+        } catch (XMLStreamException e) {
+            verifyException(e, "depth");
+        }
     }
 
     // Limit has to be configurable when loading DTD via schema factory, too
