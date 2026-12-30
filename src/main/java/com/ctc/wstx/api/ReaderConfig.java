@@ -49,7 +49,18 @@ public final class ReaderConfig
     // @since 5.4/6.4
     public final static int DEFAULT_MAX_DTD_DEPTH = 500;
 
-    // @since 7.4
+    /**
+     * Default value for {@link WstxInputProperties#P_MAX_DTD_DFA_SIZE}:
+     * budget for the DFAs built for the content models of element
+     * declarations of a DTD subset, when validating. Spent per content
+     * model, on the number of states plus the number of transitions of
+     * its DFA, and on the follow-position sets needed to build it (which
+     * are quadratic in the number of element names in the model).
+     * Real-world DTDs stay well below this: JATS 1.3 Archiving needs
+     * about 17,300, TEI-all about 16,200 and DocBook 4.5 about 14,100.
+     *
+     * @since 7.4
+     */
     public final static int DEFAULT_MAX_DTD_DFA_SIZE = 200000;
 
     /*

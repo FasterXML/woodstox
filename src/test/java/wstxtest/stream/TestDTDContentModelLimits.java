@@ -72,6 +72,22 @@ public class TestDTDContentModelLimits
     }
 
     @Test
+    public void testManyNamesInContentModel() throws XMLStreamException
+    {
+        // Few states and few transitions, but one follow-position set of
+        // n bits per name, so n^2 bits before the first state is built
+        StringBuilder sb = new StringBuilder("((a");
+        for (int i = 0; i < 5000; ++i) {
+            sb.append("|e").append(i);
+        }
+        sb.append(")+,z)");
+        final String XML = "<!DOCTYPE root [\n"
+                +"<!ELEMENT root "+sb+">\n"
+                +"]><root/>";
+        verifyLimitExceeded(getValidatingFactory(), XML);
+    }
+
+    @Test
     public void testLimitAcrossContentModels() throws XMLStreamException
     {
         final String XML = "<!DOCTYPE root [\n"

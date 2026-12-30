@@ -239,8 +239,6 @@ Aizal Khan (@aizu-m)
  (7.4.0)
 * Contributed #368: Honour system id of `InputSource` returned by SAX `EntityResolver`
  (7.4.0)
-* Contributed #370: Limit size of DFAs built for DTD content models when validating
- (7.4.0)
 * Contributed #372: Report malformed input in encodings decoded by the JDK (UTF-16 etc.)
  (7.4.0)
 * Contributed #375: Reject code points above U+EFFFF in XML names
@@ -249,6 +247,9 @@ Aizal Khan (@aizu-m)
  (7.4.0)
 * Contributed #378: Quadratic namespace prefix lookup: `StringVector` scans all
   in-scope bindings per element and attribute
+ (7.4.0)
+* Contributed #384: Size of DFA built for DTD content models is unbounded
+  (DTD validation)
  (7.4.0)
 
 Skrethel (@Skrethel)

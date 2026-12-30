@@ -58,11 +58,13 @@ public final class DFAState
     }
 
     /**
-     * @param maxSize Maximum size of the DFA, as the number of states
-     *   plus the number of transitions
+     * @param maxSize Budget for building the DFA, spent on the number of
+     *   states plus the number of transitions, and on the follow-position
+     *   sets needed to construct them (which are quadratic in the number
+     *   of tokens of the content model)
      *
-     * @return Initial state of the DFA; or {@code null} if the DFA would
-     *   be bigger than {@code maxSize}
+     * @return Initial state of the DFA; or {@code null} if building it
+     *   would cost more than {@code maxSize}
      *
      * @since 7.4
      */
@@ -88,6 +90,15 @@ public final class DFAState
          * also recursively calculate first/last pos as needed:
          */
         int flen = tokens.size();
+        /* One follow-position set of flen bits is allocated per token, so
+         * both the memory needed here and the cost of calcFollowPos() are
+         * quadratic in the number of tokens: charge the number of 64-bit
+         * words to allocate against the budget, before allocating them.
+         * For models of ordinary width this is just the token count.
+         */
+        if ((long) flen * ((flen + 63) >> 6) > maxSize) {
+            return null;
+        }
         BitSet[] followPos = new BitSet[flen];
         PrefixedName[] tokenNames = new PrefixedName[flen];
         for (int i = 0; i < flen; ++i) {
