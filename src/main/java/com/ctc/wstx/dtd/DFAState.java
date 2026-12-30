@@ -95,10 +95,9 @@ public final class DFAState
          */
         int flen = tokens.size();
         /* One follow-position set of flen bits is allocated per token, so
-         * both the memory needed here and the cost of calcFollowPos() are
-         * quadratic in the number of tokens: check the number of 64-bit
-         * words needed against the limit, before allocating them.
-         * For models of ordinary width this is just the token count.
+         * memory needed is quadratic in the number of tokens: check the
+         * number of 64-bit words against the limit, before allocating them.
+         * For models of up to 64 tokens this is just the token count.
          */
         if ((long) flen * ((flen + 63) >> 6) > maxSize) {
             return null;
@@ -168,7 +167,7 @@ public final class DFAState
      *
      * @since 7.4
      */
-    public int getSize() {
+    int getSize() {
         return mSize;
     }
 
@@ -195,7 +194,7 @@ public final class DFAState
         // Names whose group is a private copy, as opposed to a shared follow set
         Set<PrefixedName> copied = new HashSet<>();
         BitSet tokenSet = mTokenSet;
-        // No need to keep the reference to it, though:
+        // Only needed once, so drop the reference:
         mTokenSet = null;
 
         for (int ix = tokenSet.nextSetBit(0); ix >= 0; ix = tokenSet.nextSetBit(ix+1)) {

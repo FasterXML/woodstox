@@ -2317,10 +2317,7 @@ public class FullDTDReader
             } else {
                 --mInputPtr; // let's push it back...
                 ContentSpec spec = readContentSpec(elemName, mCfgFullyValidating, 0);
-                val = spec.getSimpleValidator();
-                if (val == null) {
-                    val = constructDFAValidator(spec);
-                }
+                val = constructValidator(spec);
                 vldContent = XMLValidator.CONTENT_ALLOW_WS; // checked against DTD
             }
         } else if (isNameStartChar(c)) {
@@ -3086,16 +3083,16 @@ public class FullDTDReader
             return EmptyValidator.getPcdataInstance();
         }
         ContentSpec spec = ChoiceContentSpec.constructMixed(mCfgNsEnabled, m.values());
-        StructValidator val = spec.getSimpleValidator();
-        if (val == null) {
-            val = constructDFAValidator(spec);
-        }
-        return val;
+        return constructValidator(spec);
     }
 
-    private StructValidator constructDFAValidator(ContentSpec spec)
+    private StructValidator constructValidator(ContentSpec spec)
         throws XMLStreamException
     {
+        StructValidator val = spec.getSimpleValidator();
+        if (val != null) {
+            return val;
+        }
         final int maxSize = mConfig.getMaxDtdDfaSize();
         DFAState dfa = DFAState.constructDFA(spec, maxSize - mDfaSize);
         if (dfa == null) {
