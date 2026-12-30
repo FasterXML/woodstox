@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import com.ctc.wstx.util.PrefixedName;
+import com.ctc.wstx.util.StringUtil;
 
 /**
  * Implementation of {@link PrefixedNameSet} suitable for storing large number
@@ -63,14 +64,6 @@ public final class LargePrefixedNameSet
     public void appendNames(StringBuilder sb, String sep)
     {
         // Let's append names in alphabetic order
-        boolean first = true;
-        for (PrefixedName name : new TreeSet<>(mNames)) {
-            if (first) {
-                first = false;
-            } else {
-                sb.append(sep);
-            }
-            sb.append(name.toString());
-        }
+        sb.append(StringUtil.concatEntries(new TreeSet<>(mNames), sep, null));
     }
 }

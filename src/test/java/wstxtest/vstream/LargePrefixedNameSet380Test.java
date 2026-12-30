@@ -1,8 +1,5 @@
 package wstxtest.vstream;
 
-import java.io.StringReader;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import javax.xml.stream.XMLInputFactory;
@@ -14,6 +11,8 @@ import org.junit.jupiter.api.Timeout;
 
 import com.ctc.wstx.dtd.LargePrefixedNameSet;
 import com.ctc.wstx.util.PrefixedName;
+
+import wstxtest.util.TestSymbolTable;
 
 /**
  * Tests for {@link LargePrefixedNameSet}, in particular for names with
@@ -46,15 +45,15 @@ public class LargePrefixedNameSet380Test
     @Test
     public void testContainsWithCollidingNames()
     {
-        List<String> locals = collidingNames(8);
-        PrefixedName[] names = new PrefixedName[locals.size() / 2];
+        String[] locals = TestSymbolTable.collidingNames(8);
+        PrefixedName[] names = new PrefixedName[locals.length / 2];
         for (int i = 0; i < names.length; ++i) {
-            names[i] = name(null, locals.get(i));
+            names[i] = name(null, locals[i]);
         }
         LargePrefixedNameSet set = new LargePrefixedNameSet(true, names);
-        for (int i = 0; i < locals.size(); ++i) {
+        for (int i = 0; i < locals.length; ++i) {
             assertEquals("Entry #"+i, i < names.length,
-                    set.contains(name(null, locals.get(i))));
+                    set.contains(name(null, locals[i])));
         }
     }
 
@@ -63,7 +62,7 @@ public class LargePrefixedNameSet380Test
     @Timeout(value = 20, unit = TimeUnit.SECONDS)
     public void testMixedContentWithCollidingNames() throws XMLStreamException
     {
-        List<String> names = collidingNames(17);
+        String[] names = TestSymbolTable.collidingNames(17);
         StringBuilder sb = new StringBuilder("<!DOCTYPE r [\n<!ELEMENT r (#PCDATA");
         for (String name : names) {
             sb.append('|').append(name);
@@ -79,8 +78,8 @@ public class LargePrefixedNameSet380Test
         sb.append("</r>");
 
         XMLInputFactory f = getNewInputFactory();
-        f.setProperty(XMLInputFactory.IS_VALIDATING, true);
-        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(sb.toString()));
+        setValidating(f, true);
+        XMLStreamReader sr = constructStreamReader(f, sb.toString());
         int count = 0;
         while (sr.hasNext()) {
             if (sr.next() == START_ELEMENT) {
@@ -88,26 +87,11 @@ public class LargePrefixedNameSet380Test
             }
         }
         sr.close();
-        assertEquals(names.size() + 1, count);
+        assertEquals(names.length + 1, count);
     }
 
+    // Names must be interned as PrefixedName compares them by identity
     private static PrefixedName name(String prefix, String localName) {
-        return new PrefixedName(prefix, localName);
-    }
-
-    /**
-     * @return 2^blocks distinct (interned) names that all have the same hash code
-     */
-    private static List<String> collidingNames(int blocks)
-    {
-        List<String> names = new ArrayList<>();
-        for (int i = 0, end = 1 << blocks; i < end; ++i) {
-            StringBuilder sb = new StringBuilder("x");
-            for (int bit = 0; bit < blocks; ++bit) {
-                sb.append((i & (1 << bit)) == 0 ? "Aa" : "BB");
-            }
-            names.add(sb.toString().intern());
-        }
-        return names;
+        return new PrefixedName(prefix, localName.intern());
     }
 }
