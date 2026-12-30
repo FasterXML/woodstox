@@ -12,8 +12,8 @@ import com.ctc.wstx.util.SymbolTable;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@link ElementIdMap}, mirroring {@link TestSymbolTable}
- * since both classes share the seeded-hashing scheme added for issue #12.
+ * Unit tests for {@link ElementIdMap}, including the seeded hash calculation
+ * it shares with {@link com.ctc.wstx.util.SymbolTable} (issue #12).
  */
 public class TestElementIdMap
     extends wstxtest.BaseJUnit4Test
@@ -125,7 +125,7 @@ public class TestElementIdMap
     }
 
     @Test
-    public void testCollidingIdsDoNotPileUpInOneChain()
+    public void testCollidingIds()
     {
         // Same seed-independent collisions as in TestSymbolTable; mixes the
         // char[] (DTD) and String (MSV) entry points over the same ids
@@ -141,7 +141,6 @@ public class TestElementIdMap
         assertSame(refs[0], map.getFirstUndefined());
 
         ElementId[] defined = new ElementId[ids.length];
-        int longestChain = 0;
         for (int i = 0; i < ids.length; ++i) {
             char[] buf = ids[i].toCharArray();
             defined[i] = map.addDefined(buf, 0, buf.length,
@@ -151,15 +150,8 @@ public class TestElementIdMap
             if (refs[i] != null) { // reference must have been upgraded, not duplicated
                 assertSame(refs[i], defined[i]);
             }
-            int chain = 0;
-            for (ElementId id = defined[i]; id != null; id = id.nextColliding()) {
-                ++chain;
-            }
-            longestChain = Math.max(longestChain, chain);
         }
         assertNull(map.getFirstUndefined());
-        assertTrue("Colliding ids must not all be chained together; longest chain "
-                + longestChain, longestChain < 100);
 
         // Redefinition must find the first entry (that is how duplicates are reported)
         for (int i = 0; i < ids.length; ++i) {
@@ -171,9 +163,7 @@ public class TestElementIdMap
     @Test
     public void testRehashPreservesLookups()
     {
-        // MIN_SIZE is 16, so an initial size of 16 with 500 entries forces
-        // multiple rehash() rounds, each of which must recompute hashes with
-        // the same seed.
+        // Initial size of 16 with 500 entries forces multiple resizes
         ElementIdMap map = new ElementIdMap(16);
         final int n = 500;
         String[] ids = new String[n];

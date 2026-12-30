@@ -36,6 +36,10 @@ import javax.xml.stream.Location;
  * DTDs pass raw character arrays, whereas
  * MSV-based validators operate on Strings. This is the main reason
  * for 2 distinct sets of methods.
+ *<p>
+ * Entries are kept in a {@link HashMap}, which copes with (possibly
+ * maliciously) colliding String keys. Hash codes passed by callers
+ * are not used any more.
  */
 
 public final class ElementIdMap
@@ -46,51 +50,10 @@ public final class ElementIdMap
      */
     protected static final int DEFAULT_SIZE = 128;
 
-    protected static final int MIN_SIZE = 16;
-
     /**
-     * Let's use 80% fill factor...
+     * All ids seen so far, both defined and only referenced ones.
      */
-    protected static final int FILL_PCT = 80;
-
-    /*
-    ////////////////////////////////////////
-    // Actual hash table structure
-    ////////////////////////////////////////
-     */
-
-    /**
-     * Actual hash table area
-     */
-    protected ElementId[] mTable;
-
-    /**
-     * Current size (number of entries); needed to know if and when
-     * rehash.
-     */
-    protected int mSize;
-
-    /**
-     * Limit that indicates maximum size this instance can hold before
-     * it needs to be expanded and rehashed. Calculated using fill
-     * factor passed in to constructor.
-     */
-    protected int mSizeThreshold;
-
-    /**
-     * Mask used to get index from hash values; equal to
-     * <code>mBuckets.length - 1</code>, when mBuckets.length is
-     * a power of two.
-     */
-    protected int mIndexMask;
-
-    /**
-     * Ids whose collision chain in {@link #mTable} already holds
-     * {@link SymbolTable#MAX_COLL_CHAIN_LENGTH} entries (same seed-independent
-     * collisions as with symbol table); {@link HashMap} copes with colliding
-     * String keys. Created lazily, so normally null.
-     */
-    protected HashMap<String,ElementId> mOverflow;
+    private final HashMap<String,ElementId> mIds;
 
     /*
     ////////////////////////////////////////
@@ -103,8 +66,8 @@ public final class ElementIdMap
     protected ElementId mTail;
 
     /**
-     * Seed mixed into the per-character hash, to defend against collision
-     * attacks crafted from attribute values. See issue #12.
+     * Seed for {@link #calcHash}; only retained for callers that calculate
+     * hash codes.
      */
     protected final int mHashSeed;
 
@@ -121,26 +84,16 @@ public final class ElementIdMap
 
     /**
      * This constructor is mainly used for testing, as it can be sized
-     * appropriately to test rehashing etc.
+     * appropriately to test resizing etc.
      */
     public ElementIdMap(int initialSize)
     {
-        int actual = MIN_SIZE;
-        while (actual < initialSize) {
-            actual += actual;
-        }
-        mTable = new ElementId[actual];
-        // Mask is easy to calc for powers of two.
-        mIndexMask = actual - 1;
-        mSize = 0;
-        mSizeThreshold = (actual * FILL_PCT) / 100;
-        mHead = mTail = null;
+        mIds = new HashMap<String,ElementId>(initialSize);
         mHashSeed = ThreadLocalRandom.current().nextInt();
     }
 
     /**
-     * Returns the random seed that callers must fold into per-character
-     * hash computation for keys looked up in this table.
+     * Returns the random seed to use with {@link #calcHash}.
      */
     public int getHashSeed() { return mHashSeed; }
 
@@ -163,24 +116,30 @@ public final class ElementIdMap
      * Method called when a reference to id is encountered. If so, need
      * to check if specified id entry (ref or definiton) exists; and if not,
      * to add a reference marker.
+     *
+     * @param hash Not used
      */
     public ElementId addReferenced(char[] buffer, int start, int len, int hash,
                                    Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        ElementId id = find(buffer, start, len, hash);
-        if (id == null) {
-            id = createUndefined(new String(buffer, start, len), hash, loc, elemName, attrName);
-        }
-        return id;
+        return addReferenced(new String(buffer, start, len), loc, elemName, attrName);
     }
 
     public ElementId addReferenced(String idStr,
                                    Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        int hash = calcHash(idStr, mHashSeed);
-        ElementId id = find(idStr, hash);
-        if (id == null) {
-            id = createUndefined(idStr, hash, loc, elemName, attrName);
+        ElementId id = mIds.get(idStr);
+        if (id == null) { // Not found, need to create a placeholder...
+            id = new ElementId(idStr, loc, false, elemName, attrName);
+            mIds.put(idStr, id);
+
+            // And then add the undefined entry at the end of list
+            if (mHead == null) {
+                mHead = mTail = id;
+            } else {
+                mTail.linkUndefined(id);
+                mTail = id;
+            }
         }
         return id;
     }
@@ -192,27 +151,28 @@ public final class ElementIdMap
      * 'upgrade it', if it was a reference marker; otherwise need to
      * just return the old entry, and expect caller to check for dups
      * and report the error.
+     *
+     * @param hash Not used
      */
     public ElementId addDefined(char[] buffer, int start, int len, int hash,
                                 Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        ElementId id = find(buffer, start, len, hash);
-        if (id == null) {
-            return createDefined(new String(buffer, start, len), hash, loc, elemName, attrName);
-        }
-        markDefined(id, loc);
-        return id;
+        return addDefined(new String(buffer, start, len), loc, elemName, attrName);
     }
 
     public ElementId addDefined(String idStr,
                                 Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        int hash = calcHash(idStr, mHashSeed);
-        ElementId id = find(idStr, hash);
+        ElementId id = mIds.get(idStr);
         if (id == null) {
-            return createDefined(idStr, hash, loc, elemName, attrName);
+            /* Not found, can just add it to the Map; no need to add to the
+             * linked list as it's not undefined
+             */
+            id = new ElementId(idStr, loc, true, elemName, attrName);
+            mIds.put(idStr, id);
+        } else {
+            markDefined(id, loc);
         }
-        markDefined(id, loc);
         return id;
     }
 
@@ -222,9 +182,8 @@ public final class ElementIdMap
      * is done by caller during parsing, not here; however, sometimes
      * it needs to be done for parsed "String" too.
      *<p>
-     * Seed and finalizer match {@link SymbolTable#calcHash}; as there, ids
-     * that collide after the first character still collide for every seed,
-     * see {@link #mOverflow}.
+     * Seed and finalizer match {@link SymbolTable#calcHash}. Not used by this
+     * class itself.
      *
      * @param len Length of String; has to be at least 1 (caller guarantees
      *   this pre-condition)
@@ -286,88 +245,6 @@ public final class ElementIdMap
     //////////////////////////////////////////////////////////
      */
 
-    private ElementId find(char[] buffer, int start, int len, int hash)
-    {
-        ElementId id = mTable[hash & mIndexMask];
-        while (id != null && !id.idMatches(buffer, start, len)) {
-            id = id.nextColliding();
-        }
-        if (id == null && mOverflow != null) {
-            id = mOverflow.get(new String(buffer, start, len));
-        }
-        return id;
-    }
-
-    private ElementId find(String idStr, int hash)
-    {
-        ElementId id = mTable[hash & mIndexMask];
-        while (id != null && !id.idMatches(idStr)) {
-            id = id.nextColliding();
-        }
-        if (id == null && mOverflow != null) {
-            id = mOverflow.get(idStr);
-        }
-        return id;
-    }
-
-    /**
-     * Method for adding a placeholder for an id that has been referenced but
-     * not (yet) defined, and is known not to have an entry.
-     */
-    private ElementId createUndefined(String idStr, int hash,
-                                      Location loc, PrefixedName elemName, PrefixedName attrName)
-    {
-        ElementId id = new ElementId(idStr, loc, false, elemName, attrName);
-        insert(id, hash);
-
-        // And then add the undefined entry at the end of list
-        if (mHead == null) {
-            mHead = mTail = id;
-        } else {
-            mTail.linkUndefined(id);
-            mTail = id;
-        }
-        return id;
-    }
-
-    /**
-     * Method for adding a defined id that is known not to have an entry; no
-     * need to add to the linked list as it's not undefined.
-     */
-    private ElementId createDefined(String idStr, int hash,
-                                    Location loc, PrefixedName elemName, PrefixedName attrName)
-    {
-        ElementId id = new ElementId(idStr, loc, true, elemName, attrName);
-        insert(id, hash);
-        return id;
-    }
-
-    /**
-     * Method for adding an entry that is known not to exist yet.
-     */
-    private void insert(ElementId id, int hash)
-    {
-        int chainLen = 0;
-        for (ElementId curr = mTable[hash & mIndexMask]; curr != null; curr = curr.nextColliding()) {
-            ++chainLen;
-        }
-        if (chainLen >= SymbolTable.MAX_COLL_CHAIN_LENGTH) {
-            if (mOverflow == null) {
-                mOverflow = new HashMap<String,ElementId>();
-            }
-            mOverflow.put(id.getId(), id);
-            return;
-        }
-        // Do we need more room?
-        if (mSize >= mSizeThreshold) {
-            rehash();
-        }
-        ++mSize;
-        int index = (hash & mIndexMask); // only now, as rehash() changes mask
-        id.setNextColliding(mTable[index]);
-        mTable[index] = id;
-    }
-
     /**
      * Method called when definition is found for an existing entry.
      */
@@ -395,47 +272,6 @@ public final class ElementIdMap
             if (mHead == null) {
                 mTail = null;
             }
-        }
-    }
-
-    /**
-     * Method called when size (number of entries) of symbol table grows
-     * so big that load factor is exceeded. Since size has to remain
-     * power of two, arrays will then always be doubled. Main work
-     * is really redistributing old entries into new String/Bucket
-     * entries.
-     */
-    private void rehash()
-    {
-        int size = mTable.length;
-        /* Let's grow aggressively; this should minimize number of
-         * resizes, while adding to mem usage. But since these Maps
-         * are never long-lived (only during parsing and validation of
-         * a single doc), that shouldn't greatly matter.
-         */
-        int newSize = (size << 2);
-        ElementId[] oldSyms = mTable;
-        mTable = new ElementId[newSize];
-
-        // Let's update index mask, threshold, now (needed for rehashing)
-        mIndexMask = newSize - 1;
-        mSizeThreshold <<= 2;
-        
-        int count = 0; // let's do sanity check
-
-        for (int i = 0; i < size; ++i) {
-            for (ElementId id = oldSyms[i]; id != null; ) {
-                ++count;
-                int index = calcHash(id.getId(), mHashSeed) & mIndexMask;
-                ElementId nextIn = id.nextColliding();
-                id.setNextColliding(mTable[index]);
-                mTable[index] = id;
-                id = nextIn;
-            }
-        }
-
-        if (count != mSize) {
-            ExceptionUtil.throwInternal("on rehash(): had "+mSize+" entries; now have "+count+".");
         }
     }
 }
