@@ -167,37 +167,20 @@ public final class ElementIdMap
     public ElementId addReferenced(char[] buffer, int start, int len, int hash,
                                    Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        ElementId id = findFromTable(buffer, start, len, hash);
-        if (id != null) {
-            return id;
+        ElementId id = find(buffer, start, len, hash);
+        if (id == null) {
+            id = createUndefined(new String(buffer, start, len), hash, loc, elemName, attrName);
         }
-        return addReferenced(new String(buffer, start, len), hash, loc, elemName, attrName);
+        return id;
     }
 
     public ElementId addReferenced(String idStr,
                                    Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        return addReferenced(idStr, calcHash(idStr, mHashSeed), loc, elemName, attrName);
-    }
-
-    private ElementId addReferenced(String idStr, int hash,
-                                    Location loc, PrefixedName elemName, PrefixedName attrName)
-    {
+        int hash = calcHash(idStr, mHashSeed);
         ElementId id = find(idStr, hash);
-        if (id != null) {
-            return id;
-        }
-
-        // Not found, need to create a placeholder...
-        id = new ElementId(idStr, loc, false, elemName, attrName);
-        insert(id, hash);
-
-        // And then add the undefined entry at the end of list
-        if (mHead == null) {
-            mHead = mTail = id;
-        } else {
-            mTail.linkUndefined(id);
-            mTail = id;
+        if (id == null) {
+            id = createUndefined(idStr, hash, loc, elemName, attrName);
         }
         return id;
     }
@@ -213,33 +196,23 @@ public final class ElementIdMap
     public ElementId addDefined(char[] buffer, int start, int len, int hash,
                                 Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        ElementId id = findFromTable(buffer, start, len, hash);
-        if (id != null) {
-            markDefined(id, loc);
-            return id;
+        ElementId id = find(buffer, start, len, hash);
+        if (id == null) {
+            return createDefined(new String(buffer, start, len), hash, loc, elemName, attrName);
         }
-        return addDefined(new String(buffer, start, len), hash, loc, elemName, attrName);
+        markDefined(id, loc);
+        return id;
     }
 
     public ElementId addDefined(String idStr,
                                 Location loc, PrefixedName elemName, PrefixedName attrName)
     {
-        return addDefined(idStr, calcHash(idStr, mHashSeed), loc, elemName, attrName);
-    }
-
-    private ElementId addDefined(String idStr, int hash,
-                                 Location loc, PrefixedName elemName, PrefixedName attrName)
-    {
+        int hash = calcHash(idStr, mHashSeed);
         ElementId id = find(idStr, hash);
-        if (id != null) {
-            markDefined(id, loc);
-            return id;
+        if (id == null) {
+            return createDefined(idStr, hash, loc, elemName, attrName);
         }
-        /* Not found, can just add it to the Map; no need to add to the
-         * linked list as it's not undefined
-         */
-        id = new ElementId(idStr, loc, true, elemName, attrName);
-        insert(id, hash);
+        markDefined(id, loc);
         return id;
     }
 
@@ -313,15 +286,14 @@ public final class ElementIdMap
     //////////////////////////////////////////////////////////
      */
 
-    /**
-     * Allocation-free lookup; does not check {@link #mOverflow}, so on a miss
-     * {@link #find} is still needed.
-     */
-    private ElementId findFromTable(char[] buffer, int start, int len, int hash)
+    private ElementId find(char[] buffer, int start, int len, int hash)
     {
         ElementId id = mTable[hash & mIndexMask];
         while (id != null && !id.idMatches(buffer, start, len)) {
             id = id.nextColliding();
+        }
+        if (id == null && mOverflow != null) {
+            id = mOverflow.get(new String(buffer, start, len));
         }
         return id;
     }
@@ -335,6 +307,38 @@ public final class ElementIdMap
         if (id == null && mOverflow != null) {
             id = mOverflow.get(idStr);
         }
+        return id;
+    }
+
+    /**
+     * Method for adding a placeholder for an id that has been referenced but
+     * not (yet) defined, and is known not to have an entry.
+     */
+    private ElementId createUndefined(String idStr, int hash,
+                                      Location loc, PrefixedName elemName, PrefixedName attrName)
+    {
+        ElementId id = new ElementId(idStr, loc, false, elemName, attrName);
+        insert(id, hash);
+
+        // And then add the undefined entry at the end of list
+        if (mHead == null) {
+            mHead = mTail = id;
+        } else {
+            mTail.linkUndefined(id);
+            mTail = id;
+        }
+        return id;
+    }
+
+    /**
+     * Method for adding a defined id that is known not to have an entry; no
+     * need to add to the linked list as it's not undefined.
+     */
+    private ElementId createDefined(String idStr, int hash,
+                                    Location loc, PrefixedName elemName, PrefixedName attrName)
+    {
+        ElementId id = new ElementId(idStr, loc, true, elemName, attrName);
+        insert(id, hash);
         return id;
     }
 
