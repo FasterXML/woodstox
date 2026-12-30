@@ -3111,11 +3111,11 @@ public class FullDTDReader
         if (val != null) {
             return val;
         }
-        final int maxSize = mConfig.getMaxDtdDfaSize();
-        DFAState dfa = DFAState.constructDFA(spec, maxSize - mDfaCost);
+        final int maxCost = mConfig.getMaxDtdDfaSize();
+        DFAState dfa = DFAState.constructDFA(spec, maxCost - mDfaCost);
         if (dfa == null) {
             throw constructLimitViolation("Maximum DTD content model size (WstxInputProperties.P_MAX_DTD_DFA_SIZE)",
-                    maxSize);
+                    maxCost);
         }
         mDfaCost += dfa.getCost();
         return new DFAValidator(dfa);

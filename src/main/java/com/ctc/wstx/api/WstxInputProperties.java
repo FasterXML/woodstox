@@ -251,8 +251,8 @@ public final class WstxInputProperties
      * Work done on the temporary follow-position sets needed to construct
      * the DFAs also counts towards the total, at 1 per 1000 64-bit words.
      * In addition, a content model is rejected if its follow-position sets
-     * (quadratic in the number of element names in the model) would take more
-     * 64-bit words than what remains of the limit.
+     * (quadratic in the number of occurrences of element names in the model)
+     * would take more 64-bit words than what remains of the limit.
      *
      * @since 7.4
      */

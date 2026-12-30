@@ -85,7 +85,7 @@ public class ConcatModel
     public long calcFollowPos(BitSet[] followPosSets)
     {
         // Let's let sub-models do what they need to do
-        long work = mLeftModel.calcFollowPos(followPosSets)
+        long words = mLeftModel.calcFollowPos(followPosSets)
                 + mRightModel.calcFollowPos(followPosSets);
 
         /* And then we can calculate follower sets between left and
@@ -98,7 +98,7 @@ public class ConcatModel
         BitSet toAddTo = new BitSet();
         mLeftModel.addLastPos(toAddTo);
 
-        return work + addFollowPos(followPosSets, toAddTo, foll);
+        return words + addFollowPos(followPosSets, toAddTo, foll);
     }
 
     @Override

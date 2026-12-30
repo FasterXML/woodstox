@@ -51,6 +51,15 @@ public abstract class ModelNode
             // Ok; so token at this index needs to have follow positions added...
             followPosSets[ix].or(toAdd);
         }
-        return (long) tokens.cardinality() * ((toAdd.length() + 63) >> 6);
+        return (long) tokens.cardinality() * wordCount(toAdd.length());
+    }
+
+    /**
+     * @return Number of 64-bit words needed for given number of bits
+     *
+     * @since 7.4
+     */
+    static int wordCount(int bits) {
+        return (bits + 63) >> 6;
     }
 }

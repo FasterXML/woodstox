@@ -10,13 +10,14 @@ import org.codehaus.stax2.validation.XMLValidationSchema;
 import org.codehaus.stax2.validation.XMLValidationSchemaFactory;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import com.ctc.wstx.api.ReaderConfig;
 import com.ctc.wstx.api.WstxInputProperties;
+import com.ctc.wstx.cfg.XmlConsts;
 import com.ctc.wstx.dtd.FullDTDReader;
 import com.ctc.wstx.io.DefaultInputResolver;
 import com.ctc.wstx.io.WstxInputSource;
-import com.ctc.wstx.cfg.XmlConsts;
 
 /**
  * Tests that verify that the size of DFAs built for DTD content models
@@ -39,16 +40,13 @@ public class TestDTDContentModelLimits
 
         // but can be raised
         f.setProperty(WstxInputProperties.P_MAX_DTD_DFA_SIZE, 1000000);
-        XMLStreamReader sr = constructStreamReader(f, XML);
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        sr.close();
+        verifyWithinLimit(f, XML);
 
         // and content models are not compiled when not validating
         f = getNewInputFactory();
         setSupportDTD(f, true);
         setValidating(f, false);
-        sr = constructStreamReader(f, XML);
+        XMLStreamReader sr = constructStreamReader(f, XML);
         assertTokenType(DTD, sr.next());
         assertTokenType(START_ELEMENT, sr.next());
         assertTokenType(END_ELEMENT, sr.next());
@@ -63,15 +61,8 @@ public class TestDTDContentModelLimits
         for (int i = 0; i < 800; ++i) {
             sb.append("|c").append(i);
         }
-        sb.append(")*,a");
-        for (int i = 0; i < 8; ++i) {
-            sb.append(",(a|b)");
-        }
-        sb.append(')');
-        final String XML = "<!DOCTYPE root [\n"
-                +"<!ELEMENT root "+sb+">\n"
-                +"]><root/>";
-        verifyLimitExceeded(getValidatingFactory(), XML);
+        sb.append(")*,a").append(repeat(",(a|b)", 8)).append(')');
+        verifyLimitExceeded(getValidatingFactory(), docWithModel(sb.toString()));
     }
 
     @Test
@@ -84,10 +75,7 @@ public class TestDTDContentModelLimits
             sb.append("|e").append(i);
         }
         sb.append(")+,z)");
-        final String XML = "<!DOCTYPE root [\n"
-                +"<!ELEMENT root "+sb+">\n"
-                +"]><root/>";
-        verifyLimitExceeded(getValidatingFactory(), XML);
+        verifyLimitExceeded(getValidatingFactory(), docWithModel(sb.toString()));
     }
 
     @Test
@@ -116,11 +104,7 @@ public class TestDTDContentModelLimits
     public void testFollowPosWorkAcrossContentModels() throws XMLStreamException
     {
         // One such content model is fine
-        XMLStreamReader sr = constructStreamReader(getValidatingFactory(),
-                nestedContentModels(1));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        sr.close();
+        verifyWithinLimit(getValidatingFactory(), nestedContentModels(1));
 
         // but not many of them
         verifyLimitExceeded(getValidatingFactory(), nestedContentModels(20));
@@ -130,18 +114,8 @@ public class TestDTDContentModelLimits
     private String nestedContentModels(int count)
     {
         final int depth = 100;
-        StringBuilder model = new StringBuilder();
-        for (int i = 0; i < depth; ++i) {
-            model.append('(');
-        }
-        model.append('a');
-        for (int i = 0; i < 3000; ++i) {
-            model.append("|a");
-        }
-        model.append(")*");
-        for (int i = 1; i < depth; ++i) {
-            model.append(",a?)*");
-        }
+        final String model = repeat("(", depth) + "a" + repeat("|a", 3000) + ")*"
+                + repeat(",a?)*", depth - 1);
         StringBuilder sb = new StringBuilder("<!DOCTYPE e0 [\n");
         for (int i = 0; i < count; ++i) {
             sb.append("<!ELEMENT e").append(i).append(' ').append(model).append(">\n");
@@ -154,23 +128,11 @@ public class TestDTDContentModelLimits
     @Test
     public void testMergeWorkForStates() throws XMLStreamException
     {
-        XMLStreamReader sr = constructStreamReader(getValidatingFactory(),
-                optionalsContentModel(500));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        sr.close();
-
-        verifyLimitExceeded(getValidatingFactory(), optionalsContentModel(3400));
-    }
-
-    // (a?,a?,...,a?)
-    private String optionalsContentModel(int count)
-    {
-        StringBuilder sb = new StringBuilder("<!DOCTYPE root [\n<!ELEMENT root (a?");
-        for (int i = 1; i < count; ++i) {
-            sb.append(",a?");
-        }
-        return sb.append(")>\n]><root/>").toString();
+        // (a?,a?,...,a?)
+        verifyWithinLimit(getValidatingFactory(),
+                docWithModel("(a?" + repeat(",a?", 499) + ")"));
+        verifyLimitExceeded(getValidatingFactory(),
+                docWithModel("(a?" + repeat(",a?", 3399) + ")"));
     }
 
     // Token sets of states may be made to have the same `BitSet.hashCode()`:
@@ -180,14 +142,8 @@ public class TestDTDContentModelLimits
     {
         // Two copies of the same 63 token model: bits of the second one are in
         // the next 64-bit word, shifted by one, and cancel out those of the first
-        StringBuilder sb = new StringBuilder("((a|b)*,a");
-        for (int i = 0; i < 30; ++i) {
-            sb.append(",(a|b)");
-        }
-        sb.append(')');
-        final String XML = "<!DOCTYPE root [\n"
-                +"<!ELEMENT root ("+sb+"|"+sb+")>\n"
-                +"]><root/>";
+        final String model = exponentialModel(30);
+        final String XML = docWithModel("(" + model + "|" + model + ")");
         Assertions.assertTimeoutPreemptively(Duration.ofSeconds(30),
                 () -> verifyLimitExceeded(getValidatingFactory(), XML));
     }
@@ -221,12 +177,7 @@ public class TestDTDContentModelLimits
                 XMLValidationSchema.SCHEMA_ID_DTD);
         assertTrue(f.isPropertySupported(PROP));
         assertEquals(Integer.valueOf(ReaderConfig.DEFAULT_MAX_DTD_DFA_SIZE), f.getProperty(PROP));
-        try {
-            f.createSchema(new StringReader(exponentialDTD()));
-            fail("Should have failed with DTD content model size limit");
-        } catch (XMLStreamException e) {
-            verifyException(e, "Maximum DTD content model size");
-        }
+        verifyLimitExceeded(() -> f.createSchema(new StringReader(exponentialDTD())));
 
         assertTrue(f.setProperty(PROP, 1000000));
         assertEquals(Integer.valueOf(1000000), f.getProperty(PROP));
@@ -238,12 +189,7 @@ public class TestDTDContentModelLimits
     public void testLimitWhenFlattening() throws Exception
     {
         ReaderConfig cfg = ReaderConfig.createFullDefaults();
-        try {
-            flatten(cfg);
-            fail("Should have failed with DTD content model size limit");
-        } catch (XMLStreamException e) {
-            verifyException(e, "Maximum DTD content model size");
-        }
+        verifyLimitExceeded(() -> flatten(cfg));
 
         cfg.setMaxDtdDfaSize(1000000);
         String flattened = flatten(cfg);
@@ -262,12 +208,18 @@ public class TestDTDContentModelLimits
 
     private String exponentialDTD()
     {
-        // ((a|b)*, a, (a|b), ..., (a|b)): DFA needs 2^(n+1) states
-        StringBuilder sb = new StringBuilder("<!ELEMENT root ((a|b)*,a");
-        for (int i = 0; i < 16; ++i) {
-            sb.append(",(a|b)");
-        }
-        return sb.append(")>\n<!ELEMENT a EMPTY>\n<!ELEMENT b EMPTY>\n").toString();
+        return "<!ELEMENT root "+exponentialModel(16)+">\n"
+                +"<!ELEMENT a EMPTY>\n"
+                +"<!ELEMENT b EMPTY>\n";
+    }
+
+    // ((a|b)*, a, (a|b), ..., (a|b)): DFA needs 2^(n+1) states
+    private String exponentialModel(int n) {
+        return "((a|b)*,a" + repeat(",(a|b)", n) + ")";
+    }
+
+    private String docWithModel(String model) {
+        return "<!DOCTYPE root [\n<!ELEMENT root "+model+">\n]><root/>";
     }
 
     private XMLInputFactory getValidatingFactory() throws XMLStreamException
@@ -278,16 +230,27 @@ public class TestDTDContentModelLimits
         return f;
     }
 
+    // Only reads up to root element, as content need not be valid
+    private void verifyWithinLimit(XMLInputFactory f, String xml)
+        throws XMLStreamException
+    {
+        XMLStreamReader sr = constructStreamReader(f, xml);
+        assertTokenType(DTD, sr.next());
+        assertTokenType(START_ELEMENT, sr.next());
+        sr.close();
+    }
+
     private void verifyLimitExceeded(XMLInputFactory f, String xml)
         throws XMLStreamException
     {
         XMLStreamReader sr = constructStreamReader(f, xml);
-        try {
-            streamAndSkip(sr);
-            fail("Should have failed with DTD content model size limit");
-        } catch (XMLStreamException e) {
-            verifyException(e, "Maximum DTD content model size");
-        }
+        verifyLimitExceeded(() -> streamAndSkip(sr));
         sr.close();
+    }
+
+    private void verifyLimitExceeded(Executable action)
+    {
+        verifyException(Assertions.assertThrows(XMLStreamException.class, action),
+                "Maximum DTD content model size");
     }
 }

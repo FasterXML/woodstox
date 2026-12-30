@@ -61,7 +61,7 @@ public class StarModel
     public long calcFollowPos(BitSet[] followPosSets)
     {
         // First, let's let sub-model do its stuff
-        long work = mModel.calcFollowPos(followPosSets);
+        long words = mModel.calcFollowPos(followPosSets);
 
         /* And then add the closure for the model (since sub-model
          * can 'follow itself' as many times as it needs to)
@@ -73,7 +73,7 @@ public class StarModel
         BitSet toAddTo = new BitSet();
         mModel.addLastPos(toAddTo);
 
-        return work + addFollowPos(followPosSets, toAddTo, foll);
+        return words + addFollowPos(followPosSets, toAddTo, foll);
     }
 
     @Override

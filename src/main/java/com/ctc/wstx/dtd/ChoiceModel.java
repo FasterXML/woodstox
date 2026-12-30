@@ -111,10 +111,10 @@ public class ChoiceModel
     public long calcFollowPos(BitSet[] followPosSets)
     {
         // need to let child models do their stuff:
-        long work = 0L;
+        long words = 0L;
         for (int i = 0, len = mSubModels.length; i < len; ++i) {
-            work += mSubModels[i].calcFollowPos(followPosSets);
+            words += mSubModels[i].calcFollowPos(followPosSets);
         }
-        return work;
+        return words;
     }
 }

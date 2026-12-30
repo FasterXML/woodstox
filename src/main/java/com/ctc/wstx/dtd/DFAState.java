@@ -104,7 +104,7 @@ public final class DFAState
          * number of 64-bit words against the limit, before allocating them.
          * For models of up to 64 tokens this is just the token count.
          */
-        final long followPosWords = (long) flen * ((flen + 63) >> 6);
+        final long followPosWords = (long) flen * ModelNode.wordCount(flen);
         if (followPosWords > maxCost) {
             return null;
         }
@@ -236,7 +236,7 @@ public final class DFAState
                 groups.put(tokenName, nextGroup);
             }
             nextGroup.or(tokenFPs[ix]);
-            words += (tokenFPs[ix].length() + 63) >> 6;
+            words += ModelNode.wordCount(tokenFPs[ix].length());
         }
 
         for (Map.Entry<PrefixedName,BitSet> en : groups.entrySet()) {

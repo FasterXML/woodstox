@@ -113,6 +113,15 @@ public abstract class BaseWstxTest
         return new WstxOutputFactory();
     }
 
+    protected static String repeat(String str, int count)
+    {
+        StringBuilder sb = new StringBuilder();
+        while (--count >= 0) {
+            sb.append(str);
+        }
+        return sb.toString();
+    }
+
     protected static XMLStreamReader2 constructStreamReader(XMLInputFactory f, String content)
         throws XMLStreamException
     {
