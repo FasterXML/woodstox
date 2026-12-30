@@ -6,6 +6,7 @@ Project: woodstox
 
 7.4.0 (not yet released)
 
+#282: Remove deprecated, never-supported property `WstxInputProperties.P_VALIDATE_TEXT_CHARS`
 #313: Improve performance of `BasicStreamReader.readTextSecondary()` by using bulk-copy
  (contributed by @winfriedgerlach)
 #339: add fast path to BasicStreamReader.readEndElem()
