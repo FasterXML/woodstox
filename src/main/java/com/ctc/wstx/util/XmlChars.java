@@ -10,6 +10,12 @@ public final class XmlChars
     // simplify things, let's just include first 0x80 entries in there etc
     final static int SIZE = (0x3140 >> 5); // 32 bits per int
 
+    /**
+     * Last high surrogate legal in names: Name productions stop at
+     * U+EFFFF, and 0xDB80 - 0xDBFF start code points U+F0000 and above.
+     */
+    private final static int LAST_NAME_HIGH_SURROGATE = 0xDB7F;
+
     final static int[] sXml10StartChars = new int[SIZE];
     static {
         SETBITS(sXml10StartChars, 0xC0, 0xD6);
@@ -363,11 +369,10 @@ public final class XmlChars
             if (c <= 0xD7A3) { // 0xAC00 - 0xD7A3, valid base chars
                 return true;
             }
-            /* As to surrogate pairs... let's do the bare minimum;
-             * 0xD800 - 0xDBFF (high surrogate) are ok; low surrogates
-             * can only follow high one
+            /* As to surrogate pairs... let's do the bare minimum; pairing
+             * is not checked here. Low surrogates can only follow a high one.
              */
-            return (c <= 0xDBFF && c >= 0xD800);
+            return (c >= 0xD800 && c <= LAST_NAME_HIGH_SURROGATE);
         }
         // but then we'll just need to use the table...
         @SuppressWarnings("cast")
@@ -385,11 +390,12 @@ public final class XmlChars
             if (c <= 0xD7A3) { // 0xAC00 - 0xD7A3, valid base chars
                 return true;
             }
-            /* As to surrogate pairs... let's do the bare minimum;
-             * 0xD800 - 0xDFFF (high, low surrogate) are ok (need to
-             * check pairing in future)
+            /* As to surrogate pairs... let's do the bare minimum; pairing
+             * is not checked here (need to check that in future), so any
+             * low surrogate is ok.
              */
-            return (c >= 0xD800 && c <= 0xDFFF);
+            return (c >= 0xD800 && c <= LAST_NAME_HIGH_SURROGATE)
+                || (c >= 0xDC00 && c <= 0xDFFF);
         }
         // but then we'll just need to use the table...
         @SuppressWarnings("cast")
@@ -435,8 +441,8 @@ public final class XmlChars
              * I know, but allows valid combinations, just doesn't catch
              * invalid ones
              */
-            if (c <= 0xDBFF) { // 0x3001 - 0xD7FF (chars),
-                // 0xD800 - 0xDBFF (high surrogate) are ok (unlike DC00-DFFF)
+            if (c <= LAST_NAME_HIGH_SURROGATE) {
+                // 0x3001 - 0xD7FF (chars), legal high surrogates (not low ones)
                 return true;
             }
             if (c >= 0xF900 && c <= 0xFFFD) {
@@ -482,8 +488,8 @@ public final class XmlChars
              * I know, but allows valid combinations, just doesn't catch
              * invalid ones
              */
-            if (c <= 0xDFFF) { // 0x3001 - 0xD7FF (chars),
-                // 0xD800 - 0xDFFF (high, low surrogate) are ok:
+            if (c <= LAST_NAME_HIGH_SURROGATE || (c >= 0xDC00 && c <= 0xDFFF)) {
+                // 0x3001 - 0xD7FF (chars), legal high surrogates, any low surrogate
                 return true;
             }
             if (c >= 0xF900 && c <= 0xFFFD) {

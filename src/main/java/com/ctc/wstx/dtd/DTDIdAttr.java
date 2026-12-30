@@ -7,9 +7,7 @@ import com.ctc.wstx.cfg.ErrorConsts;
 import com.ctc.wstx.io.WstxInputData;
 import com.ctc.wstx.sr.InputProblemReporter;
 import com.ctc.wstx.util.ElementId;
-import com.ctc.wstx.util.ElementIdMap;
 import com.ctc.wstx.util.PrefixedName;
-import com.ctc.wstx.util.SymbolTable;
 
 /**
  * Specific attribute class for attributes that contain (unique)
@@ -71,7 +69,6 @@ public final class DTDIdAttr
      * to let the attribute do necessary normalization and/or validation
      * for the value.
      */
-    @SuppressWarnings("cast")
     @Override
     public String validate(DTDValidatorBase v, char[] cbuf, int start, int end, boolean normalize)
         throws XMLStreamException
@@ -90,29 +87,22 @@ public final class DTDIdAttr
             --end;
         }
 
-        // Look up the per-document id map up front; need its seed to fold
-        // into the per-character hash computed below.
-        ElementIdMap m = v.getIdMap();
-
-        // Ok, need to check char validity, and also calc hash code:
+        // Ok, need to check char validity:
         char c = cbuf[start];
         if (!WstxInputData.isNameStartChar(c, mCfgNsAware, mCfgXml11)) {
             return reportInvalidChar(v, c, "not valid as the first ID character");
         }
-        int hash = m.getHashSeed() ^ (int) c;
         for (int i = start+1; i <= end; ++i) {
             c = cbuf[i];
             if (!WstxInputData.isNameChar(c, mCfgNsAware, mCfgXml11)) {
                 return reportInvalidChar(v, c, "not valid as an ID character");
             }
-            hash = (hash * 31) + (int) c;
         }
 
         PrefixedName elemName = v.getElemName();
         Location loc = v.getLocation();
-        ElementId id = m.addDefined(cbuf, start, (end - start + 1),
-                                    SymbolTable.finalizeHash(hash),
-                                    loc, elemName, mName);
+        ElementId id = v.getIdMap().addDefined(new String(cbuf, start, (end - start + 1)),
+                                               loc, elemName, mName);
 
         // We can detect dups by checking if Location is the one we passed:
         if (id.getLocation() != loc) {

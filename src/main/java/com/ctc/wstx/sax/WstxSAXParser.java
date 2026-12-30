@@ -310,6 +310,8 @@ public class WstxSAXParser
             return mLexicalHandler;
         } else if (prop == SAXProperty.XML_STRING) {
             return null;
+        } else if (XMLConstants.ACCESS_EXTERNAL_DTD.equals(name)) {
+            return mConfig.getAccessExternalDTD();
         }
 
         throw new SAXNotRecognizedException("Property '"+name+"' not recognized");
@@ -332,6 +334,13 @@ public class WstxSAXParser
             return;
         } else if (prop == SAXProperty.XML_STRING) {
             ; // read-only
+        } else if (XMLConstants.ACCESS_EXTERNAL_DTD.equals(name)) {
+            try {
+                mConfig.setProperty(name, value);
+            } catch (IllegalArgumentException e) { // not a String
+                throw new SAXNotSupportedException(e.getMessage());
+            }
+            return;
         } else {
             throw new SAXNotRecognizedException("Property '"+name+"' not recognized");
         }
@@ -1383,6 +1392,12 @@ public class WstxSAXParser
                         Reader r = isrc.getCharacterStream();
                         if (r != null) {
                             return r;
+                        }
+                        // No stream: as per SAX, open the system id of the returned
+                        // InputSource (redirect), not that of the original reference
+                        String redirected = isrc.getSystemId();
+                        if (redirected != null && redirected.length() > 0) {
+                            return URLUtil.urlFromSystemId(redirected, url);
                         }
                     }
                     // Fall through to factory-configured fallback resolver

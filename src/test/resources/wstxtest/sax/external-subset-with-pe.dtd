@@ -1,0 +1,2 @@
+<!ENTITY % pe SYSTEM "external-pe.dtd">
+%pe;
