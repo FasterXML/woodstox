@@ -1,6 +1,8 @@
 package com.ctc.wstx.dtd;
 
-import java.util.Iterator;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.TreeSet;
 
 import com.ctc.wstx.util.PrefixedName;
@@ -26,68 +28,19 @@ import com.ctc.wstx.util.PrefixedName;
 public final class LargePrefixedNameSet
     extends PrefixedNameSet
 {
-    /**
-     * Let's not bother creating tiny hash areas; should seldom be a problem
-     * as smaller sets are usually created using different impl. class.
-     */
-    final static int MIN_HASH_AREA = 8;
-
     final boolean mNsAware;
 
     /**
-     * Primary hash area in which NameKeys are added. Sized to be the smallest
-     * power of two bigger than number of entries; but at least 4 (it doesn't
-     * make sense to create smaller arrays)
+     * Names contained. Note that {@link HashSet} is used (instead of a simpler
+     * custom hash area) since it bounds cost of hash collisions: colliding
+     * entries are kept in trees, as {@link PrefixedName} is {@link Comparable}.
      */
-    final PrefixedName[] mNames;
-
-    /**
-     * Secondary (spill) area, in which keys whose hash values collide
-     * with primary ones are added. Number of buckets is 1/4 of number
-     * of primary entries,
-     */
-    final Bucket[] mBuckets;
+    private final Set<PrefixedName> mNames;
 
     public LargePrefixedNameSet(boolean nsAware, PrefixedName[] names)
     {
         mNsAware = nsAware;
-        int len = names.length;
-
-        // Let's find the size first... let's except 1/8 slack (88% fill rate)
-        int minSize = len + ((len + 7) >> 3);
-        // Let's not create hash areas smaller than certain limit
-        int tableSize = MIN_HASH_AREA;
-
-        while (tableSize < minSize) {
-            tableSize += tableSize;
-        }
-
-        mNames = new PrefixedName[tableSize];
-        // and 1/4 of that for spill area... but let's do that lazily
-
-        Bucket[] buckets = null;
-        int mask = (tableSize - 1);
-
-        for (int i = 0; i < len; ++i) {
-            PrefixedName nk = names[i];
-            int ix = (nk.hashCode() & mask);
-            if (mNames[ix] == null) { // no collision
-                mNames[ix] = nk;
-            } else { // collision, need to add a bucket
-                ix >>= 2;
-
-                Bucket old;
-                if (buckets == null) {
-                    buckets = new Bucket[tableSize >> 2];
-                    old = null;
-                } else {
-                    old = buckets[ix];
-                }
-                buckets[ix] = new Bucket(nk, old);
-            }
-        }
-
-        mBuckets = buckets;
+        mNames = new HashSet<>(Arrays.asList(names));
     }
 
     @Override
@@ -99,25 +52,7 @@ public final class LargePrefixedNameSet
     @Override
     public boolean contains(PrefixedName name)
     {
-        PrefixedName[] hashArea = mNames;
-        int index = name.hashCode() & (hashArea.length - 1);
-        PrefixedName res = hashArea[index];
-
-        if (res != null && res.equals(name)) {
-            return true;
-        }
-
-        Bucket[] buckets = mBuckets;
-        if (buckets != null) {
-            for (Bucket bucket = buckets[index >> 2]; bucket != null;
-                 bucket = bucket.getNext()) {
-                res = bucket.getName();
-                if (res.equals(name)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return mNames.contains(name);
     }
 
     /**
@@ -127,63 +62,15 @@ public final class LargePrefixedNameSet
     @Override
     public void appendNames(StringBuilder sb, String sep)
     {
-        // Let's first get the alphabetized list of all names from main hash
-        TreeSet<PrefixedName> ts = new TreeSet<PrefixedName>();
-        for (int i = 0; i < mNames.length; ++i) {
-            PrefixedName name = mNames[i];
-            if (name != null) {
-                ts.add(name);
-            }
-        }
-
-        // then spill area
-        if (mBuckets != null) {
-            for (int i = 0; i < (mNames.length >> 2); ++i) {
-                Bucket b = mBuckets[i];
-                while (b != null) {
-                    ts.add(b.getName());
-                    b = b.getNext();
-                }
-            }
-        }
-
-        // And then append them:
-        Iterator<PrefixedName> it = ts.iterator();
+        // Let's append names in alphabetic order
         boolean first = true;
-        while (it.hasNext()) {
+        for (PrefixedName name : new TreeSet<>(mNames)) {
             if (first) {
                 first = false;
             } else {
                 sb.append(sep);
             }
-            sb.append(it.next().toString());
+            sb.append(name.toString());
         }
-    }
-
-    /*
-    ///////////////////////////////////////////////////////////
-    // Helper class(es)
-    ///////////////////////////////////////////////////////////
-     */
-
-    private final static class Bucket
-    {
-        final PrefixedName mName;
-        
-        final Bucket mNext;
-
-        public Bucket(PrefixedName name, Bucket next) {
-            mName = name;
-            mNext = next;
-        }
-
-        public PrefixedName getName() { return mName; }
-        public Bucket getNext() { return mNext; }
-
-        /*
-        public boolean contains(PrefixedName n) {
-            return mName.equals(n);
-        }
-        */
     }
 }
