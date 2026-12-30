@@ -222,6 +222,186 @@ public class TestExternalDTD
         XMLInputFactory2 f = getFactory();
         f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
 
+        verifyExternalDtdDenied(f);
+    }
+
+    @Test
+    public void testAccessExternalDtdAllowsFileProtocol()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, " \nfile\t ");
+
+        verifyExternalDtdRead(f);
+    }
+
+    // Allow-list contains a different protocol than the URL Woodstox is
+    // about to fetch — access should be denied.
+    @Test
+    public void testAccessExternalDtdDeniesProtocolMismatch()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "http");
+
+        verifyExternalDtdDenied(f);
+    }
+
+    // Allow-list tokens are case-insensitive vs. URL protocols.
+    @Test
+    public void testAccessExternalDtdIsCaseInsensitive()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "FILE");
+
+        verifyExternalDtdRead(f);
+    }
+
+    // The "all" token short-circuits regardless of other entries in the list.
+    @Test
+    public void testAccessExternalDtdAllTokenShortCircuits()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "bogus, all");
+
+        verifyExternalDtdRead(f);
+    }
+
+    // Enabling FEATURE_SECURE_PROCESSING restricts external DTD access
+    // (same as the JDK: access list becomes empty), so the external subset
+    // referenced from DOCTYPE must not be fetched.
+    @Test
+    public void testSecureProcessingDeniesExternalDtd()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
+        assertEquals("", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+
+        verifyExternalDtdDenied(f);
+    }
+
+    // ... but an explicit allow-list set after enabling secure processing
+    // still re-opens access to the listed protocols.
+    @Test
+    public void testSecureProcessingAllowsExplicitExternalDtdAccess()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
+        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "file");
+        assertEquals("file", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+
+        verifyExternalDtdRead(f);
+    }
+
+    // Explicit allow-list is retained regardless of the order of calls
+    @Test
+    public void testSecureProcessingRetainsEarlierExternalDtdAccess()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "file");
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
+        assertEquals("file", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+        verifyExternalDtdRead(f);
+
+        // and is not lost when disabling either
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.FALSE);
+        assertEquals("file", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+    }
+
+    @Test
+    public void testDisablingSecureProcessingRestoresExternalDtdAccess()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
+        f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.FALSE);
+        assertEquals("all", f.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+        verifyExternalDtdRead(f);
+    }
+
+    // DTD cached while access was allowed must not be used once it is not
+    @Test
+    public void testAccessExternalDtdDeniesCachedDtd()
+        throws IOException, XMLStreamException
+    {
+        XMLInputFactory2 f = getFactory();
+        verifyExternalDtdRead(f);
+        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        verifyExternalDtdDenied(f);
+    }
+
+    // Locations returned by application's own resolver are trusted with secure
+    // processing, unless access has been explicitly restricted
+    @Test
+    public void testSecureProcessingAllowsResolvedExternalDtd()
+        throws IOException, XMLStreamException
+    {
+        File dtd = resolveFile(DTD1);
+        Object[] locations = {
+                dtd, dtd.toURI().toURL(), new StreamSource(dtd.toURI().toString())
+        };
+        for (Object location : locations) {
+            XMLInputFactory2 f = getFactory();
+            f.setXMLResolver((pubId, sysId, baseURI, ns) -> location);
+            f.setProperty(XMLConstants.FEATURE_SECURE_PROCESSING, Boolean.TRUE);
+            verifyExternalDtdRead(f);
+
+            f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+            verifyExternalDtdDenied(f);
+        }
+    }
+
+    // Support for external entities may also be changed via reader, after its
+    // construction: cached DTD must match the current setting
+    @Test
+    public void testCachedDtdWithEntitySupportChangedViaReader()
+        throws IOException, XMLStreamException
+    {
+        final String sysId = getClass().getResource("/wstxtest/sax/external-subset-with-pe.dtd").toString();
+        final String doc = "<!DOCTYPE root SYSTEM '"+sysId+"'><root />";
+
+        // First: DTD cached with support enabled, then disabled via reader
+        XMLInputFactory2 f = getFactory();
+        assertEquals(1, attrCountOfRoot(f.createXMLStreamReader(new StringReader(doc))));
+        XMLStreamReader2 sr = (XMLStreamReader2) f.createXMLStreamReader(new StringReader(doc));
+        sr.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.FALSE);
+        verifyExternalEntityDenied(sr);
+
+        // Then: enabled via reader, must not affect readers with support disabled
+        f = getFactory();
+        setSupportExternalEntities(f, false);
+        sr = (XMLStreamReader2) f.createXMLStreamReader(new StringReader(doc));
+        sr.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, Boolean.TRUE);
+        assertEquals(1, attrCountOfRoot(sr));
+        verifyExternalEntityDenied(f.createXMLStreamReader(new StringReader(doc)));
+    }
+
+    /*
+    ////////////////////////////////////////
+    // Private methods
+    ////////////////////////////////////////
+     */
+
+    private void verifyExternalDtdRead(XMLInputFactory2 f)
+        throws IOException, XMLStreamException
+    {
+        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
+        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
+        assertTokenType(DTD, sr.next());
+        assertTokenType(START_ELEMENT, sr.next());
+        assertTokenType(CHARACTERS, sr.next());
+        assertEquals(SIMPLE_EXT_ENTITY_TEXT, getAndVerifyText(sr));
+        assertTokenType(END_ELEMENT, sr.next());
+    }
+
+    private void verifyExternalDtdDenied(XMLInputFactory2 f)
+        throws IOException, XMLStreamException
+    {
         String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
         XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
         try {
@@ -236,89 +416,27 @@ public class TestExternalDTD
         }
     }
 
-    @Test
-    public void testAccessExternalDtdAllowsFileProtocol()
-        throws IOException, XMLStreamException
+    private int attrCountOfRoot(XMLStreamReader sr) throws XMLStreamException
     {
-        XMLInputFactory2 f = getFactory();
-        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, " \nfile\t ");
-
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
         assertTokenType(DTD, sr.next());
         assertTokenType(START_ELEMENT, sr.next());
-        assertTokenType(CHARACTERS, sr.next());
-        assertEquals(SIMPLE_EXT_ENTITY_TEXT, getAndVerifyText(sr));
-        assertTokenType(END_ELEMENT, sr.next());
+        return sr.getAttributeCount();
     }
 
-    // Allow-list contains a different protocol than the URL Woodstox is
-    // about to fetch — access should be denied.
-    @Test
-    public void testAccessExternalDtdDeniesProtocolMismatch()
-        throws IOException, XMLStreamException
+    private void verifyExternalEntityDenied(XMLStreamReader sr)
     {
-        XMLInputFactory2 f = getFactory();
-        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "http");
-
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
         try {
-            while (sr.hasNext()) {
-                sr.next();
-            }
-            fail("Expected external DTD access to be denied for protocol-mismatch allow-list");
+            attrCountOfRoot(sr);
+            fail("Should not resolve external parameter entity");
         } catch (XMLStreamException e) {
-            verifyException(e, DTD1);
-            verifyException(e, "not allowed");
-            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
+            verifyException(e, XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES);
         }
     }
-
-    // Allow-list tokens are case-insensitive vs. URL protocols.
-    @Test
-    public void testAccessExternalDtdIsCaseInsensitive()
-        throws IOException, XMLStreamException
-    {
-        XMLInputFactory2 f = getFactory();
-        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "FILE");
-
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        assertTokenType(CHARACTERS, sr.next());
-        assertEquals(SIMPLE_EXT_ENTITY_TEXT, getAndVerifyText(sr));
-        assertTokenType(END_ELEMENT, sr.next());
-    }
-
-    // The "all" token short-circuits regardless of other entries in the list.
-    @Test
-    public void testAccessExternalDtdAllTokenShortCircuits()
-        throws IOException, XMLStreamException
-    {
-        XMLInputFactory2 f = getFactory();
-        f.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "bogus, all");
-
-        String sysId = constructSystemId(resolveFile(EXTERNAL_FILENAME1));
-        XMLStreamReader sr = f.createXMLStreamReader(sysId, utf8StreamFromString(EXTERNAL_XML1));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        assertTokenType(CHARACTERS, sr.next());
-        assertEquals(SIMPLE_EXT_ENTITY_TEXT, getAndVerifyText(sr));
-        assertTokenType(END_ELEMENT, sr.next());
-    }
-
-    /*
-    ////////////////////////////////////////
-    // Private methods
-    ////////////////////////////////////////
-     */
 
     private XMLInputFactory2 getFactory()
         throws XMLStreamException
     {
-        // Let's prevent DTD caching...
+        // New factory each time, so DTD cache is not shared between tests
         XMLInputFactory2 f = getNewInputFactory();
         // Need to support all entities
         setReplaceEntities(f, true);

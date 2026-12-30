@@ -7,9 +7,11 @@ import javax.xml.parsers.SAXParser;
 
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
+import org.xml.sax.SAXNotSupportedException;
 import org.xml.sax.XMLReader;
 
 import com.ctc.wstx.sax.WstxSAXParserFactory;
+import com.ctc.wstx.stax.WstxInputFactory;
 
 import wstxtest.BaseWstxTest;
 import wstxtest.sax.TestBasicSax.MyHandler;
@@ -35,8 +37,40 @@ public class TestSaxProperties extends BaseWstxTest
      *</ul>
      */
     private static String docWithExternalPE() {
-        String systemId = TestSaxProperties.class.getResource("external-pe.dtd").toString();
+        String systemId = externalDtdSystemId();
         return "<!DOCTYPE root [ <!ENTITY % pe SYSTEM \""+systemId+"\"> %pe; ]><root />";
+    }
+
+    /**
+     * Document whose DOCTYPE references the same external file as its
+     * external subset (no entity references involved).
+     */
+    private static String docWithExternalSubset() {
+        String systemId = externalDtdSystemId();
+        return "<!DOCTYPE root SYSTEM \""+systemId+"\"><root />";
+    }
+
+    private static String externalDtdSystemId() {
+        return TestSaxProperties.class.getResource("external-pe.dtd").toString();
+    }
+
+    private void verifyExternalSubsetRead(SAXParser sp) throws Exception
+    {
+        MyHandler h = new MyHandler();
+        sp.parse(new InputSource(new StringReader(docWithExternalSubset())), h);
+        assertEquals("Should have defaulted attribute from external subset", 1, h._attrs);
+    }
+
+    private void verifyExternalSubsetDenied(XMLReader r) throws Exception
+    {
+        r.setContentHandler(new MyHandler());
+        try {
+            r.parse(new InputSource(new StringReader(docWithExternalSubset())));
+            fail("Should not fetch external DTD subset");
+        } catch (SAXException e) {
+            verifyException(e, "not allowed");
+            verifyException(e, XMLConstants.ACCESS_EXTERNAL_DTD);
+        }
     }
 
     // [woodstox-core#77]: Don't barf on "secure processing" setting
@@ -129,6 +163,126 @@ public class TestSaxProperties extends BaseWstxTest
         } catch (SAXException e) {
             verifyException(e, "isSupportingExternalEntities");
         }
+    }
+
+    // DTD cached by a parser that read external parameter entities must not be
+    // used by another one (of the same factory) that does not support them
+    @Test
+    public void testExternalParameterEntitiesNotFromCachedDtd() throws Exception
+    {
+        final String doc = "<!DOCTYPE root SYSTEM \""
+                +getClass().getResource("external-subset-with-pe.dtd")+"\"><root />";
+        WstxSAXParserFactory f = new WstxSAXParserFactory();
+        MyHandler h = new MyHandler();
+        f.newSAXParser().parse(new InputSource(new StringReader(doc)), h);
+        assertEquals("Should have defaulted attribute from external parameter entity",
+                1, h._attrs);
+
+        XMLReader r = f.newSAXParser().getXMLReader();
+        r.setFeature(EXTERNAL_PARAMETER_ENTITIES, false);
+        r.setContentHandler(new MyHandler());
+        try {
+            r.parse(new InputSource(new StringReader(doc)));
+            fail("Should not resolve external parameter entity");
+        } catch (SAXException e) {
+            verifyException(e, "isSupportingExternalEntities");
+        }
+    }
+
+    // Positive control: without secure processing the external subset is
+    // read and its defaulted attribute applied
+    @Test
+    public void testExternalSubsetEnabled() throws Exception
+    {
+        verifyExternalSubsetRead(new WstxSAXParserFactory().newSAXParser());
+    }
+
+    // With secure processing enabled, external DTD access is restricted
+    // (like the JDK parsers), so the external subset is not fetched
+    @Test
+    public void testSecureProcessingDeniesExternalSubset() throws Exception
+    {
+        WstxSAXParserFactory f = new WstxSAXParserFactory();
+        f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+
+        verifyExternalSubsetDenied(f.newSAXParser().getXMLReader());
+    }
+
+    // Parsers of a factory share DTD cache: must not be a way around restriction
+    @Test
+    public void testSecureProcessingDeniesCachedExternalSubset() throws Exception
+    {
+        WstxSAXParserFactory f = new WstxSAXParserFactory();
+        verifyExternalSubsetRead(f.newSAXParser());
+
+        XMLReader r = f.newSAXParser().getXMLReader();
+        r.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        verifyExternalSubsetDenied(r);
+    }
+
+    // Explicit setting must survive copying of settings from factory to parser
+    @Test
+    public void testSecureProcessingRetainsFactoryExternalDtdAccess() throws Exception
+    {
+        WstxInputFactory staxF = new WstxInputFactory();
+        staxF.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "file");
+        XMLReader r = new WstxSAXParserFactory(staxF).newSAXParser().getXMLReader();
+        r.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        assertEquals("file", r.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+    }
+
+    // Redirecting to a local copy is fine; not resolving is same as no resolver
+    @Test
+    public void testSecureProcessingWithEntityResolver() throws Exception
+    {
+        WstxSAXParserFactory f = new WstxSAXParserFactory();
+        f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+
+        XMLReader r = f.newSAXParser().getXMLReader();
+        MyHandler h = new MyHandler();
+        r.setContentHandler(h);
+        r.setEntityResolver((pubId, sysId) -> new InputSource(externalDtdSystemId()));
+        r.parse(new InputSource(new StringReader(
+                "<!DOCTYPE root SYSTEM \"http://localhost/no-such.dtd\"><root />")));
+        assertEquals("Should have defaulted attribute from local copy", 1, h._attrs);
+
+        r = f.newSAXParser().getXMLReader();
+        r.setEntityResolver((pubId, sysId) -> null);
+        verifyExternalSubsetDenied(r);
+    }
+
+    // With secure processing, access may be re-allowed with the standard JAXP property
+    @Test
+    public void testSecureProcessingAllowsExplicitExternalDtdAccess() throws Exception
+    {
+        WstxSAXParserFactory f = new WstxSAXParserFactory();
+        f.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+        SAXParser sp = f.newSAXParser();
+        assertEquals("", sp.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+
+        sp.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "file");
+        assertEquals("file", sp.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+        verifyExternalSubsetRead(sp);
+    }
+
+    // Property may also be used on its own, via XMLReader
+    @Test
+    public void testAccessExternalDtdXmlReader() throws Exception
+    {
+        XMLReader r = new WstxSAXParserFactory().newSAXParser().getXMLReader();
+        assertEquals("all", r.getProperty(XMLConstants.ACCESS_EXTERNAL_DTD));
+
+        for (Object invalid : new Object[] { null, Boolean.TRUE }) {
+            try {
+                r.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, invalid);
+                fail("Should not accept value: "+invalid);
+            } catch (SAXNotSupportedException e) {
+                verifyException(e, "expected String value");
+            }
+        }
+
+        r.setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "");
+        verifyExternalSubsetDenied(r);
     }
 
     @Test

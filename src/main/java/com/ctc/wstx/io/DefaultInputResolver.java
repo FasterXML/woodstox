@@ -2,6 +2,8 @@ package com.ctc.wstx.io;
 
 import java.io.*;
 import java.net.URL;
+import java.nio.charset.Charset;
+import java.nio.charset.CodingErrorAction;
 
 import javax.xml.stream.XMLResolver;
 import javax.xml.stream.XMLStreamException;
@@ -89,6 +91,7 @@ public final class DefaultInputResolver
                                          +publicId+"')");
         }
         URL url = URLUtil.urlFromSystemId(systemId, pathCtxt);
+        cfg.checkExternalDtdAccess(url);
         return sourceFromURL(parent, cfg, entityName, xmlVersion, url, publicId);
     }
 
@@ -112,16 +115,13 @@ public final class DefaultInputResolver
     }
 
     /**
-     * Factory method that accepts various types of Objects, and tries to
-     * create a {@link WstxInputSource} from it. Currently it's only called
-     * to locate external DTD subsets, when overriding default DOCTYPE
-     * declarations; not for entity expansion or for locating the main
-     * document entity.
+     * Factory method that accepts various types of Objects returned by a
+     * custom resolver (for external DTD subset or external entity), and tries
+     * to create a {@link WstxInputSource} from it.
      *
      * @param parent Input source context active when resolving a new
      *    "sub-source"; usually the main document source.
-     * @param refName Name of the entity to be expanded, if any; may be
-     *    null (and currently always is)
+     * @param refName Name of the entity to be expanded, if any; may be null
      * @param o Object that should provide the new input source; non-type safe
      */
     protected static WstxInputSource sourceFrom(WstxInputSource parent,
@@ -139,7 +139,9 @@ public final class DefaultInputResolver
             throw new IllegalArgumentException("Can not use other Source objects than StreamSource: got "+o.getClass());
         }
         if (o instanceof URL) {
-            return sourceFromURL(parent, cfg, refName, xmlVersion, (URL) o, null);
+            URL u = (URL) o;
+            cfg.checkResolvedDtdAccess(u);
+            return sourceFromURL(parent, cfg, refName, xmlVersion, u, null);
         }
         if (o instanceof InputStream) {
             return sourceFromIS(parent, cfg, refName, xmlVersion, (InputStream) o, null, null);
@@ -151,8 +153,7 @@ public final class DefaultInputResolver
             return sourceFromString(parent, cfg, refName, xmlVersion, (String) o);
         }
         if (o instanceof File) {
-            URL u = URLUtil.toURL((File) o);
-            return sourceFromURL(parent, cfg, refName, xmlVersion, u, null);
+            return sourceFrom(parent, cfg, refName, xmlVersion, URLUtil.toURL((File) o));
         }
 
         throw new IllegalArgumentException("Unrecognized input argument type for sourceFrom(): "+o.getClass());
@@ -187,7 +188,7 @@ public final class DefaultInputResolver
             r = new UTF32Reader(cfg, in, cfg.allocFullBBuffer(inputBufLen), 0, 0, recycleBuffer, isBE);
         } else {
             try {
-                return new InputStreamReader(in, encoding);
+                return constructJdkReader(in, encoding);
             } catch (UnsupportedEncodingException ex) {
                 throw new XMLStreamException("[unsupported encoding]: "+ex);
             }
@@ -198,6 +199,29 @@ public final class DefaultInputResolver
         }
 
         return r;
+    }
+
+    /**
+     * Method for constructing a JDK {@link InputStreamReader} for an encoding
+     * that Woodstox has no decoder of its own for (UTF-16, for example).
+     * Malformed input is reported as an error, as per XML 1.0 #4.3.3, instead
+     * of being replaced with U+FFFD as {@link InputStreamReader} does by
+     * default: the replacement can also swallow the input that follows the
+     * malformed sequence (for UTF-16, the code unit following an unpaired
+     * high surrogate), which may be markup.
+     *
+     * @since 7.4
+     */
+    static Reader constructJdkReader(InputStream in, String encoding)
+        throws UnsupportedEncodingException
+    {
+        try {
+            return new InputStreamReader(in, Charset.forName(encoding).newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPLACE));
+        } catch (IllegalArgumentException e) { // illegal or unsupported charset name
+            throw new UnsupportedEncodingException(encoding);
+        }
     }
 
     /*
@@ -227,7 +251,7 @@ public final class DefaultInputResolver
                 if (url == null) {
                     throw new IllegalArgumentException("Can not create Stax reader for a StreamSource -- neither reader, input stream nor system id was set.");
                 }
-                cfg.checkExternalDtdAccess(url);
+                cfg.checkResolvedDtdAccess(url);
                 in = URLUtil.inputStreamFromURL(url);
             }
             bs = StreamBootstrapper.getInstance(pubId, systemId, in);
@@ -253,7 +277,6 @@ public final class DefaultInputResolver
          * caching, halving the speed due to copy operations needed), so
          * let's avoid it.
          */
-        cfg.checkExternalDtdAccess(url);
         InputStream in = URLUtil.inputStreamFromURL(url);
         SystemId sysId = SystemId.construct(url);
         StreamBootstrapper bs = StreamBootstrapper.getInstance(pubId, sysId, in);
