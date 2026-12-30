@@ -225,6 +225,8 @@ Aizal Khan (@aizu-m)
  (7.3.0)
 * Contributed #346: Delimit DOCTYPE system id containing a double quote with single quotes
  (7.4.0)
+* Contributed #347: Deny external DTD access when `FEATURE_SECURE_PROCESSING` is enabled
+ (7.4.0)
 * Contributed #350: DTD-defaulted `xmlns` declarations bypass reserved
   prefix/URI constraints
  (7.4.0)

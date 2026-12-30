@@ -15,6 +15,8 @@ Project: woodstox
 #346: Delimit DOCTYPE system id containing a double quote with single quotes
   (and reject one containing both quote characters)
  (contributed by @aizu-m)
+#347: `FEATURE_SECURE_PROCESSING` leaves external DTD subset access open
+ (contributed by @aizu-m)
 #350: DTD-defaulted `xmlns` declarations bypass reserved prefix/URI constraints
   (also fix unformatted "{0}" in related error messages; and do not expose
    DTD-defaulted `xmlns:xml` declaration, same as with explicit one)
