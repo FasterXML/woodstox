@@ -1556,11 +1556,9 @@ public final class BufferingXmlWriter
     /**
      * Helper called for content that will be written out verbatim (CDATA,
      * comment, PI body) and therefore cannot use character entities to
-     * escape illegal characters. Scans for control chars 0x00-0x1F except
-     * tab/LF/CR -- illegal both in XML 1.0 (production [2] Char) and in
-     * XML 1.1 inside CDATA/comment/PI (XML 1.1 RestrictedChars must appear
-     * as character references, which is not possible here). Each illegal
-     * char goes through {@link #handleInvalidChar}: the configured
+     * escape illegal characters. Each char for which
+     * {@link #isInvalidInUnescapable} returns true
+     * goes through {@link #handleInvalidChar}: the configured
      * {@link com.ctc.wstx.api.InvalidCharHandler} either returns a
      * replacement char, or (default) throws via FailingHandler.
      *<p>
@@ -1580,7 +1578,7 @@ public final class BufferingXmlWriter
         StringBuilder sb = null;
         for (int i = 0; i < len; ++i) {
             char c = content.charAt(i);
-            if (c < 0x0020 && c != '\n' && c != '\r' && c != '\t') {
+            if (isInvalidInUnescapable(c)) {
                 char repl = handleInvalidChar(c);
                 if (sb == null) {
                     sb = new StringBuilder(len);
@@ -1610,7 +1608,7 @@ public final class BufferingXmlWriter
         final int end = offset + len;
         for (int i = offset; i < end; ++i) {
             char c = cbuf[i];
-            if (c < 0x0020 && c != '\n' && c != '\r' && c != '\t') {
+            if (isInvalidInUnescapable(c)) {
                 char repl = handleInvalidChar(c);
                 if (out == null) {
                     out = new char[len];
@@ -1622,6 +1620,22 @@ public final class BufferingXmlWriter
             }
         }
         return out;
+    }
+
+    /**
+     * @return True for characters that can not appear in content which has
+     *   no character-entity fallback (CDATA, comment, PI): control chars
+     *   0x00-0x1F except tab/LF/CR -- illegal both in XML 1.0 (production
+     *   [2] Char) and in XML 1.1 (RestrictedChars must appear as character
+     *   references, which is not possible here) -- and those for which
+     *   {@link #isNonXmlChar} returns true.
+     */
+    private static boolean isInvalidInUnescapable(char c)
+    {
+        if (c < 0x0020) {
+            return c != '\n' && c != '\r' && c != '\t';
+        }
+        return isNonXmlChar(c);
     }
 
     /**
@@ -1891,6 +1905,9 @@ public final class BufferingXmlWriter
     protected final void writeAsEntity(int c)
         throws IOException
     {
+        if (isNonXmlChar(c)) { // [woodstox#352]: not legal as char reference either
+            c = handleInvalidChar(c);
+        }
         char[] buf = mOutputBuffer;
         int ptr = mOutputPtr;
         if ((ptr + 10) >= buf.length) { // &#x [up to 6 hex digits] ;

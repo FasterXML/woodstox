@@ -225,10 +225,23 @@ Aizal Khan (@aizu-m)
  (7.3.0)
 * Contributed #346: Delimit DOCTYPE system id containing a double quote with single quotes
  (7.4.0)
+* Contributed #347: Deny external DTD access when `FEATURE_SECURE_PROCESSING` is enabled
+ (7.4.0)
 * Contributed #350: DTD-defaulted `xmlns` declarations bypass reserved
   prefix/URI constraints
  (7.4.0)
+* Contributed fix for #352: `XMLStreamWriter` emits illegal `&#xfffe;`/`&#xffff;`
+  for U+FFFE/U+FFFF, bypassing `InvalidCharHandler`
+ (7.4.0)
 * Contributed #353: Namespace URI not escaped by `StartElement.writeAsEncodedUnicode()`
+ (7.4.0)
+* Contributed #367: Validate all text coalesced by `getElementText()` and typed accessors
+ (7.4.0)
+* Contributed #368: Honour system id of `InputSource` returned by SAX `EntityResolver`
+ (7.4.0)
+* Contributed #372: Report malformed input in encodings decoded by the JDK (UTF-16 etc.)
+ (7.4.0)
+* Contributed #375: Reject code points above U+EFFFF in XML names
  (7.4.0)
 * Contributed #378: Quadratic namespace prefix lookup: `StringVector` scans all
   in-scope bindings per element and attribute
