@@ -15,6 +15,7 @@
 
 package com.ctc.wstx.util;
 
+import java.util.HashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -67,6 +68,19 @@ public class SymbolTable {
     protected static final int DEFAULT_TABLE_SIZE = 128;
 
     protected static final float DEFAULT_FILL_FACTOR = 0.75f;
+
+    /**
+     * Maximum number of symbols chained in a single collision bucket.
+     * The per-table hash seed only goes into the first character,
+     * so names that share it and collide in the multiply-31 accumulation
+     * (like "xAa" and "xBB") collide for every seed; without a bound, a
+     * document full of such names turns every lookup into a scan of one
+     * long chain. Names with random hashes never get close to this.
+     *<p>
+     * Only enforced by {@link #findSymbol(char[],int,int,int)} (used for names
+     * from content), and only if symbols are interned: see {@link #mOverflow}.
+     */
+    protected static final int MAX_COLL_CHAIN_LENGTH = 32;
 
     protected static final String EMPTY_STRING = "";
 
@@ -127,6 +141,16 @@ public class SymbolTable {
      * a power of two.
      */
     protected int mIndexMask;
+
+    /**
+     * Interned symbols left out of the table because their collision chain was
+     * full ({@link #MAX_COLL_CHAIN_LENGTH}). Avoids calling
+     * {@link String#intern} for each occurrence, which can be as slow as the
+     * long chain: JVM's own table may chain the same names together.
+     * Created lazily, so normally null; local to this instance, that is, not
+     * passed by {@link #makeChild} or {@link #mergeChild}.
+     */
+    private HashMap<String,String> mOverflow;
 
     /*
     ////////////////////////////////////////
@@ -426,6 +450,10 @@ public class SymbolTable {
                 if (sym != null) {
                     return sym;
                 }
+                // Full chain: don't grow it any further
+                if (mInternStrings && b.length >= MAX_COLL_CHAIN_LENGTH) {
+                    return findOverflow(new String(buffer, start, len));
+                }
             }
         }
 
@@ -573,8 +601,9 @@ public class SymbolTable {
      * it needs to be done for parsed "String" too.
      *<p>
      * The seed is mixed into the initial state and a MurmurHash3 finalizer
-     * is applied to scramble the output, so attacker-chosen names cannot
-     * land in the same bucket without knowing the table's seed.
+     * is applied to scramble the output. This only randomizes where names
+     * land: names that collide after the first character still collide
+     * for every seed, see {@link #MAX_COLL_CHAIN_LENGTH}.
      *
      * @param len Length of String; has to be at least 1 (caller guarantees
      *   this pre-condition)
@@ -652,6 +681,23 @@ public class SymbolTable {
     // Internal methods
     //////////////////////////////////////////////////////////
      */
+
+    /**
+     * Since symbols are interned, result is comparable with '==' even if same
+     * name is also added in the main table (of this or another instance).
+     */
+    private String findOverflow(String name)
+    {
+        if (mOverflow == null) {
+            mOverflow = new HashMap<String,String>();
+        }
+        String sym = mOverflow.get(name);
+        if (sym == null) {
+            sym = name.intern();
+            mOverflow.put(sym, sym);
+        }
+        return sym;
+    }
 
     /**
      * Method called when copy-on-write is needed; generally when first
@@ -771,10 +817,12 @@ public class SymbolTable {
     private static final class Bucket {
         public final String symbol;
         public final Bucket next;
+        public final int length;
 
         public Bucket(String symbol, Bucket next) {
             this.symbol = symbol;
             this.next = next;
+            length = (next == null) ? 1 : next.length + 1;
         }
 
         public String find(char[] buf, int start, int len) {

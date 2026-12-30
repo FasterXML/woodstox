@@ -334,15 +334,17 @@ public abstract class EncodingXmlWriter
         }
         writeRaw(rootName, 0, rootName.length());
         if (systemId != null) {
+            final byte q = (byte) quoteCharForSystemId(systemId);
             if (publicId != null) {
                 writeAscii(" PUBLIC \"");
                 writeRaw(publicId, 0, publicId.length());
-                writeAscii("\" \"");
+                writeAscii(BYTE_QUOT, BYTE_SPACE);
             } else {
-                writeAscii(" SYSTEM \"");
+                writeAscii(" SYSTEM ");
             }
+            writeAscii(q);
             writeRaw(systemId, 0, systemId.length());
-            writeAscii(BYTE_QUOT);
+            writeAscii(q);
         }
 
         // Hmmh. Should we output empty internal subset?
@@ -828,6 +830,11 @@ public abstract class EncodingXmlWriter
     protected final int writeAsEntity(int c)
         throws IOException
     {
+        // [woodstox#352]: not legal as char reference either (but, as with control
+        // chars, only checked if content validation enabled)
+        if (mCheckContent && isNonXmlChar(c)) {
+            c = handleInvalidChar(c);
+        }
         byte[] buf = mOutputBuffer;
         int ptr = mOutputPtr;
         if ((ptr + 10) >= buf.length) { // &#x [up to 6 hex digits] ;

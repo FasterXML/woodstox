@@ -474,18 +474,26 @@ public final class ReaderConfig
     /**
      * Protocol allow-list for external DTD and external entity references
      * configured through {@link XMLConstants#ACCESS_EXTERNAL_DTD}.
-     * Defaults to {@code "all"} to preserve existing Woodstox behavior unless
-     * users explicitly restrict access.
+     * Unless explicitly set, defaults to {@code "all"} to preserve existing
+     * Woodstox behavior; or to {@code ""} if secure processing is enabled.
      *
      * @since 7.2
      */
     protected String mAccessExternalDTD = "all";
 
     /**
+     * Whether {@link #mAccessExternalDTD} was explicitly set by the caller, in
+     * which case enabling or disabling secure processing does not change it.
+     *
+     * @since 7.4
+     */
+    protected boolean mAccessExternalDTDExplicit = false;
+
+    /**
      * Precomputed flag for {@link #mAccessExternalDTD}: {@code true} when the
      * allow-list resolves to "allow everything" (i.e. contains the
      * {@code all} token). Kept in sync with {@link #mAccessExternalDTD}
-     * by {@link #setAccessExternalDTD}.
+     * by {@link #assignAccessExternalDTD}.
      *
      * @since 7.2
      */
@@ -638,6 +646,7 @@ public final class ReaderConfig
         rc.mDtdResolver = mDtdResolver;
         rc.mEntityResolver = mEntityResolver;
         rc.mAccessExternalDTD = mAccessExternalDTD;
+        rc.mAccessExternalDTDExplicit = mAccessExternalDTDExplicit;
         rc.mAccessAllowAll = mAccessAllowAll;
         rc.mAccessAllowedProtocols = mAccessAllowedProtocols;
         rc.mBaseURL = mBaseURL;
@@ -870,6 +879,14 @@ public final class ReaderConfig
      */
     public String getAccessExternalDTD() { return mAccessExternalDTD; }
 
+    /**
+     * @return True if {@link XMLConstants#ACCESS_EXTERNAL_DTD} setting limits
+     *   access in any way; false if all access is allowed
+     *
+     * @since 7.4
+     */
+    public boolean isExternalDtdAccessRestricted() { return !mAccessAllowAll; }
+
     public URL getBaseURL() { return mBaseURL; }
 
     public boolean allowsSurrogatePairEntities() {
@@ -978,28 +995,36 @@ public final class ReaderConfig
      * Method called when {code XMLConstants.FEATURE_SECURE_PROCESSING} is being
      * enabled or disabled.
      *<p>
-     * Note that disabling (passing {code false} as argument) does not actually
-     * change any settings.
-     *<p>
-     * Calls made when {@code true} is passed (that is, secure processing enabled):
+     * Changes made when {@code true} is passed (that is, secure processing enabled):
      *<ul>
-     * <li>{@code doSupportExternalEntities(false)}
+     * <li>{@code doSupportExternalEntities(false)}: NOT reverted if secure
+     *   processing is later disabled
+     *  </li>
+     * <li>{@link XMLConstants#ACCESS_EXTERNAL_DTD} defaults to {@code ""}, so no
+     *   URL is opened for external DTD subset (or external entity); default
+     *   of {@code "all"} is restored if secure processing is later disabled.
+     *   Explicit setting, made before or after this call, takes precedence;
+     *   but note that it does not re-enable support for external entities.
+     *   Locations returned by a custom resolver may still be opened, unless
+     *   disallowed by an explicit setting: see {@link #checkResolvedDtdAccess}.
      *  </li>
      *</ul>
      *
      * @since 5.3
      */
     public void doProcessSecurely(boolean value) {
-        // if disabling, nothing special to do; only matters if it's being enabled
         setConfigFlag(CFG_JAXP_FEATURE_SECURE_PROCESSING, value);
         if (value) {
             doSupportExternalEntities(false);
         }
+        if (!mAccessExternalDTDExplicit) {
+            assignAccessExternalDTD(value ? "" : "all");
+        }
     }
 
     public void setAccessExternalDTD(String value) {
-        mAccessExternalDTD = (value == null) ? "" : value;
-        parseAccessExternalDTD(mAccessExternalDTD);
+        mAccessExternalDTDExplicit = true;
+        assignAccessExternalDTD((value == null) ? "" : value);
     }
 
     public void checkExternalDtdAccess(URL url) throws XMLStreamException {
@@ -1007,6 +1032,20 @@ public final class ReaderConfig
             throw new XMLStreamException("External DTD access to '"
                     + url + "' is not allowed due to restriction set by the "
                     + XMLConstants.ACCESS_EXTERNAL_DTD + " property.");
+        }
+    }
+
+    /**
+     * Alternative to {@link #checkExternalDtdAccess} for locations returned by a
+     * custom resolver. Since these are chosen by the application and not by the
+     * document, only explicit {@link XMLConstants#ACCESS_EXTERNAL_DTD} setting is
+     * applied, and not the default used with secure processing.
+     *
+     * @since 7.4
+     */
+    public void checkResolvedDtdAccess(URL url) throws XMLStreamException {
+        if (mAccessExternalDTDExplicit) {
+            checkExternalDtdAccess(url);
         }
     }
 
@@ -1031,7 +1070,8 @@ public final class ReaderConfig
         return false;
     }
 
-    private void parseAccessExternalDTD(String value) {
+    private void assignAccessExternalDTD(String value) {
+        mAccessExternalDTD = value;
         String normalized = removeAccessExternalWhitespace(value);
         if (normalized.length() == 0) {
             mAccessAllowAll = false;

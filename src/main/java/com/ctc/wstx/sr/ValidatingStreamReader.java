@@ -18,7 +18,6 @@ package com.ctc.wstx.sr;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.*;
 
@@ -425,7 +424,10 @@ public class ValidatingStreamReader
                                        DTDSubset intSubset)
         throws XMLStreamException
     {
-        boolean cache = hasConfigFlags(CFG_CACHE_DTDS);
+        // Cached copy may have been read with different access settings, so
+        // can not use cache if access is restricted
+        boolean cache = hasConfigFlags(CFG_CACHE_DTDS)
+            && !mConfig.isExternalDtdAccessRestricted();
         DTDId dtdId;
         try {
             dtdId = constructDtdId(pubId, sysId);
@@ -517,22 +519,10 @@ public class ValidatingStreamReader
         // Do we have a context to use for resolving?
         URL ctxt = (mInput == null) ? null : mInput.getSource();
 
-        /* Ok, either got a context or not; let's create the URL based on
+        /* Ok, either got a context or not; let's create the URI based on
          * the id, and optional context:
          */
-        if (ctxt == null) {
-            /* Call will try to figure out if system id has the protocol
-             * in it; if not, create a relative file, if it does, try to
-             * resolve it.
-             */
-            return URLUtil.uriFromSystemId(systemId);
-        }
-        URL url = URLUtil.urlFromSystemId(systemId, ctxt);
-        try {
-            return new URI(url.toExternalForm());
-        } catch (URISyntaxException e) { // should never occur...
-            throw new IOException("Failed to construct URI for external subset, URL = "+url.toExternalForm()+": "+e.getMessage());
-        }
+        return URLUtil.uriFromSystemId(systemId, ctxt);
     }
 
     protected DTDId constructDtdId(String pubId, String sysId) throws IOException
@@ -556,6 +546,14 @@ public class ValidatingStreamReader
               */
              | CFG_XMLID_TYPING
              );
+        /* And DTD may contain declarations from external parameter entities,
+         * only to be read if external entities are supported. Must use current
+         * setting (same as entity expansion), as it may have been changed
+         * since construction of this reader.
+         */
+        if (mConfig.willSupportExternalEntities()) {
+            significantFlags |= CFG_SUPPORT_EXTERNAL_ENTITIES;
+        }
         URI sysRef = (sysId == null || sysId.length() == 0) ? null :
             resolveExtSubsetPath(sysId);
 
