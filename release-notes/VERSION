@@ -83,6 +83,8 @@ Project: woodstox
    return configured value of `namespace-prefixes` from `WstxSAXParser.getFeature()`;
    and do not count namespace declarations as attributes if that feature is disabled
    for a reused parser)
+#392: Make `WstxSAXParserFactory` honor `setNamespaceAware()`: was ignored, so parsers
+  were always namespace-aware unless matching SAX feature was set
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.3 (from 4.3.1)
 
