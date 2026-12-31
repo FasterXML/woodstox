@@ -95,9 +95,6 @@ public final class DFAState
         tokens.add(eofToken); // has to be added first, explicitly
         dummyRoot.indexTokens(tokens);
 
-        /* And then we can request calculation of follow pos; this will
-         * also recursively calculate first/last pos as needed:
-         */
         int flen = tokens.size();
         /* One follow-position set of flen bits is allocated per token, so
          * memory needed is quadratic in the number of tokens: check the
@@ -114,6 +111,8 @@ public final class DFAState
             followPos[i] = new BitSet(flen);
             tokenNames[i] = tokens.get(i).getName();
         }
+        // And then we can request calculation of follow pos; this will
+        // also recursively calculate first/last pos as needed.
         // Merging is repeated for each nesting level, so can be much more work
         // than allocation. Bounded for a single model (since nesting depth is
         // limited too), but has to be included in cost to bound the total
@@ -207,7 +206,7 @@ public final class DFAState
     {
         // Need to loop over all included tokens, and find groups of said tokens
         // (all tokens with the same name). Single pass, grouped by name in
-        // order of first occurrence, so cost is linear in the size of the set
+        // order of first occurrence, so at most one merge per token
         LinkedHashMap<PrefixedName,BitSet> groups = new LinkedHashMap<>();
         // Names whose group is a private copy, as opposed to a shared follow set
         Set<PrefixedName> copied = new HashSet<>();
