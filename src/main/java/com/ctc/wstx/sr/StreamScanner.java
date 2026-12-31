@@ -975,7 +975,7 @@ public abstract class StreamScanner
              * are still known.
              */
             mCurrInputProcessed += mInputEnd;
-            verifyLimit("Maximum document characters", mConfig.getMaxCharacters(), mCurrInputProcessed);
+            verifyMaxCharacters();
             mCurrInputRowStart -= mInputEnd;
             int count;
             try {
@@ -1036,7 +1036,7 @@ public abstract class StreamScanner
         // Need to update offsets properly
         mCurrInputProcessed += mInputEnd;
         mCurrInputRowStart -= mInputEnd;
-        verifyLimit("Maximum document characters", mConfig.getMaxCharacters(), mCurrInputProcessed);
+        verifyMaxCharacters();
         try {
             int count = mInput.readInto(this);
             return (count > 0);
@@ -1075,6 +1075,7 @@ public abstract class StreamScanner
         if (currAmount >= minAmount) {
             return true;
         }
+        verifyMaxCharacters();
         try {
             return mInput.readMore(this, minAmount);
         } catch (IOException ie) {
@@ -2446,6 +2447,17 @@ public abstract class StreamScanner
             throws XMLStreamException
     {
         throwParseError("Invalid surrogate pair: first surrogate character (code 0x{0}), second surrogate character (code 0x{1})", Integer.toHexString(firstSurrogate), Integer.toHexString(secondSurrogate));
+    }
+
+    /**
+     * Method called before reading more input, to check that amount read so far
+     * (including all expanded entities) is within limit.
+     *
+     * @since 7.4
+     */
+    protected final void verifyMaxCharacters() throws XMLStreamException
+    {
+        verifyLimit("Maximum document characters", mConfig.getMaxCharacters(), mTotalCharsRead);
     }
 
     protected void verifyLimit(String type, long maxValue, long currentValue)

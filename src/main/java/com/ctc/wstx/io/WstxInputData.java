@@ -119,6 +119,16 @@ public class WstxInputData
     protected long mCurrInputProcessed = 0L;
 
     /**
+     * Total number of characters read so far from all input sources: main
+     * document, external subset and all entity expansions. Unlike
+     * {@link #mCurrInputProcessed} (which is location within current input
+     * source) this is never restored when an input source ends.
+     *
+     * @since 7.4
+     */
+    protected long mTotalCharsRead = 0L;
+
+    /**
      * Current row location of current point in input buffer, starting
      * from 1
      */
@@ -154,6 +164,23 @@ public class WstxInputData
         mCurrInputProcessed = src.mCurrInputProcessed;
         mCurrInputRow = src.mCurrInputRow;
         mCurrInputRowStart = src.mCurrInputRowStart;
+
+        copyTotalCharsReadFrom(src);
+    }
+
+    /**
+     * @since 7.4
+     */
+    public long getTotalCharsRead() { return mTotalCharsRead; }
+
+    /**
+     * Method for only passing the total number of characters read: needed when
+     * input itself is not shared (external DTD subset).
+     *
+     * @since 7.4
+     */
+    public void copyTotalCharsReadFrom(WstxInputData src) {
+        mTotalCharsRead = src.mTotalCharsRead;
     }
 
     /*

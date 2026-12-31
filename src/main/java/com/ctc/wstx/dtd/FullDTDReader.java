@@ -484,7 +484,46 @@ public class FullDTDReader
         throws XMLStreamException
     {
         FullDTDReader r = new FullDTDReader(src, cfg, intSubset, constructFully, xmlVersion);
-        return r.parseDTD();
+        return r.parseExternalSubset();
+    }
+
+    /**
+     * Variant called when reading a document, to include external subset in the
+     * total number of characters read by the owning stream reader.
+     *
+     * @since 7.4
+     */
+    public static DTDSubset readExternalSubset(WstxInputData srcData,
+            WstxInputSource src, ReaderConfig cfg, DTDSubset intSubset,
+            boolean constructFully, int xmlVersion)
+        throws XMLStreamException
+    {
+        FullDTDReader r = new FullDTDReader(src, cfg, intSubset, constructFully, xmlVersion);
+        // Add, not assign: declaration (if any) of subset has already been counted
+        r.mTotalCharsRead += srcData.getTotalCharsRead();
+        try {
+            return r.parseExternalSubset();
+        } finally {
+            srcData.copyTotalCharsReadFrom(r);
+        }
+    }
+
+    /**
+     * Input sources are normally closed when their end is reached; but if parsing
+     * fails need to do that here, since no one else has access to them.
+     */
+    private DTDSubset parseExternalSubset() throws XMLStreamException
+    {
+        try {
+            return parseDTD();
+        } catch (XMLStreamException | RuntimeException e) {
+            try {
+                closeAllInput(false);
+            } catch (XMLStreamException e2) {
+                e.addSuppressed(e2);
+            }
+            throw e;
+        }
     }
 
     /**
@@ -920,6 +959,7 @@ public class FullDTDReader
              * are still known.
              */
             mCurrInputProcessed += mInputEnd;
+            verifyMaxCharacters();
             mCurrInputRowStart -= mInputEnd;
             try {
                 int count = input.readInto(this);
@@ -976,6 +1016,7 @@ public class FullDTDReader
 
         // Need to update offsets properly
         mCurrInputProcessed += mInputEnd;
+        verifyMaxCharacters();
         mCurrInputRowStart -= mInputEnd;
         try {
             int count = mInput.readInto(this);
@@ -1002,6 +1043,7 @@ public class FullDTDReader
         if (mFlattenWriter != null) {
             mFlattenWriter.flush(mInputBuffer, mInputEnd);
         }
+        verifyMaxCharacters();
         try {
             if (mInput.readMore(this, minAmount)) {
                 if (mFlattenWriter != null) {
