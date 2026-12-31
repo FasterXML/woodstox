@@ -443,6 +443,10 @@ public abstract class DTDAttribute
         return res.find(cbuf, start, end);
     }
 
+    /**
+     * @return Declaration of the entity, if there is one; {@code null} if not
+     *   (and problem was reported without an exception being thrown)
+     */
     protected EntityDecl findEntityDecl(DTDValidatorBase v,
                                         char[] ch, int start, int len /*, int hash*/)
         throws XMLStreamException
@@ -452,7 +456,8 @@ public abstract class DTDAttribute
          *   could use/share a symbol table. Or at least reuse Strings...
          */
         String id = new String(ch, start, len);
-        EntityDecl ent = entMap.get(id);
+        // [woodstox-core#388]: No Map if DTD declares no general entities
+        EntityDecl ent = (entMap == null) ? null : entMap.get(id);
 
         if (ent == null) {
             reportValidationProblem(v, "Referenced entity '"+id+"' not defined");

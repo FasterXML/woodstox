@@ -637,7 +637,7 @@ public class FullDTDReader
                 return decl;
             }
         }
-        return mGeneralEntities.get(entName);
+        return (mGeneralEntities == null) ? null : mGeneralEntities.get(entName);
     }
 
     /*

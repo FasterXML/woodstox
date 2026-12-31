@@ -374,7 +374,8 @@ public abstract class DTDValidatorBase
                 DTDAttribute idAttr = mCurrElem.getIdAttribute();
                 if (idAttr != null) {
                     DTDAttribute[] attrs = mAttrSpecs;
-                    for (int i = 0, len = attrs.length; i < len; ++i) {
+                    // Only current ones: rest may be left from earlier elements
+                    for (int i = 0, len = mAttrCount; i < len; ++i) {
                         if (attrs[i] == idAttr) {
                             ix = i;
                             break;
@@ -404,7 +405,9 @@ public abstract class DTDValidatorBase
          * it's really needed...
          */
         for (int i = 0, len = mAttrCount; i < len; ++i) {
-            if (mAttrSpecs[i].typeIsNotation()) {
+            // null for undeclared attributes
+            DTDAttribute attr = mAttrSpecs[i];
+            if (attr != null && attr.typeIsNotation()) {
                 return i;
             }
         }
