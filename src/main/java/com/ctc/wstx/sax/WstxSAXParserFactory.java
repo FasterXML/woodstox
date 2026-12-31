@@ -69,11 +69,31 @@ public class WstxSAXParserFactory
      */
     public WstxSAXParserFactory(WstxInputFactory f)
     {
+        // Note: namespace-awareness is as configured for the factory (enabled by
+        // default), and not disabled by default as defined by JAXP
         mStaxFactory = f;
-        /* defaults should be fine... except that for some weird
-         * reason, by default namespace support is defined to be off
-         */
-        setNamespaceAware(true);
+    }
+
+    // // // Standard JAXP settings: same as matching SAX features
+
+    @Override
+    public boolean isNamespaceAware() {
+        return mStaxFactory.getConfig().willSupportNamespaces();
+    }
+
+    @Override
+    public void setNamespaceAware(boolean state) {
+        mStaxFactory.getConfig().doSupportNamespaces(state);
+    }
+
+    @Override
+    public boolean isValidating() {
+        return mStaxFactory.getConfig().willValidateWithDTD();
+    }
+
+    @Override
+    public void setValidating(boolean state) {
+        mStaxFactory.getConfig().doValidateWithDTD(state);
     }
 
     @Override
@@ -95,7 +115,8 @@ public class WstxSAXParserFactory
         } else if (stdFeat == SAXFeature.NAMESPACES) {
             return mStaxFactory.getConfig().willSupportNamespaces();
         } else if (stdFeat == SAXFeature.NAMESPACE_PREFIXES) {
-            return mFeatNsPrefixes;
+            // Without namespace support, declarations are always reported
+            return mFeatNsPrefixes || !mStaxFactory.getConfig().willSupportNamespaces();
         } else if (stdFeat == SAXFeature.RESOLVE_DTD_URIS) {
             // !!! TODO:
             return false;
