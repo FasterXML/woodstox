@@ -503,14 +503,13 @@ public abstract class DTDAttribute
 
     /**
      * Method called during parsing of DTD schema, to report a problem.
-     * Note that unlike during actual validation, we have no option of
-     * just gracefully listing problems and ignoring them; an exception
-     * is always thrown.
+     * Note that this does not necessarily throw an exception (depends on
+     * {@code XMLReporter} configured, if any), so callers have to be able
+     * to continue.
      */
-    protected String reportValidationProblem(InputProblemReporter rep, String msg)
+    protected void reportValidationProblem(InputProblemReporter rep, String msg)
         throws XMLStreamException
     {
         rep.reportValidationProblem("Attribute definition '"+mName+"': "+msg);
-        return null;
     }
 }

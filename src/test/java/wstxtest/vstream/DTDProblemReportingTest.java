@@ -97,9 +97,7 @@ public class DTDProblemReportingTest extends BaseWstxTest
         final List<String> problems = new ArrayList<>();
         f.setXMLReporter((msg, type, info, loc) -> problems.add(msg));
         XMLStreamReader sr = constructStreamReader(f, xml);
-        while (sr.hasNext()) {
-            sr.next();
-        }
+        streamThrough(sr);
         sr.close();
         return problems;
     }
