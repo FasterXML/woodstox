@@ -454,7 +454,8 @@ public class WstxSAXParser
         } else if (stdFeat == SAXFeature.NAMESPACES) {
             return mConfig.willSupportNamespaces();
         } else if (stdFeat == SAXFeature.NAMESPACE_PREFIXES) {
-            return mFeatNsPrefixes;
+            // Without namespace support, declarations are always reported
+            return mFeatNsPrefixes || !mConfig.willSupportNamespaces();
         } else if (stdFeat == SAXFeature.RESOLVE_DTD_URIS) {
             // !!! TODO:
             return false;

@@ -64,18 +64,40 @@ public class TestWstxSAXParser extends BaseWstxTest
         assertFalse(p.isValidating());
     }
 
-    // "namespace-prefixes" is independent of "namespaces"; disabled by default
+    // "namespace-prefixes" disabled by default; but without namespace support
+    // declarations are always reported as attributes, regardless of setting
     @Test
     public void testNamespacePrefixesFeature() throws Exception
     {
-        for (boolean ns : new boolean[] { true, false }) {
-            WstxSAXParser p = new WstxSAXParser();
-            p.setFeature(FEATURE_BASE+"namespaces", ns);
-            assertFalse(p.getFeature(FEATURE_BASE+"namespace-prefixes"));
-            p.setFeature(FEATURE_BASE+"namespace-prefixes", true);
-            assertTrue(p.getFeature(FEATURE_BASE+"namespace-prefixes"));
-            assertEquals(ns, p.getFeature(FEATURE_BASE+"namespaces"));
+        verifyNamespacePrefixes(true, null, false);
+        verifyNamespacePrefixes(true, false, false);
+        verifyNamespacePrefixes(true, true, true);
+        verifyNamespacePrefixes(false, null, true);
+        verifyNamespacePrefixes(false, false, true);
+        verifyNamespacePrefixes(false, true, true);
+    }
+
+    private void verifyNamespacePrefixes(boolean ns, Boolean prefixes, boolean exp) throws Exception
+    {
+        final String desc = "namespaces="+ns+", namespace-prefixes="+prefixes;
+        final List<Integer> counts = new ArrayList<>();
+        WstxSAXParser p = new WstxSAXParser();
+        p.setFeature(FEATURE_BASE+"namespaces", ns);
+        if (prefixes != null) {
+            p.setFeature(FEATURE_BASE+"namespace-prefixes", prefixes);
         }
+        assertEquals(desc, ns, p.getFeature(FEATURE_BASE+"namespaces"));
+        assertEquals(desc, exp, p.getFeature(FEATURE_BASE+"namespace-prefixes"));
+
+        // and value must match what is actually reported
+        p.setContentHandler(new DefaultHandler() {
+            @Override
+            public void startElement(String uri, String ln, String qn, Attributes a) {
+                counts.add(a.getLength());
+            }
+        });
+        p.parse(source("<root xmlns='urn:def' attr='x'/>"));
+        assertEquals(desc, Collections.singletonList(exp ? 2 : 1), counts);
     }
 
     @Test
@@ -126,15 +148,14 @@ public class TestWstxSAXParser extends BaseWstxTest
     {
         final String NAME = "http://example.com/no-such-thing";
         WstxSAXParser p = new WstxSAXParser();
-        verifyNotRecognized("getFeature", NAME, () -> p.getFeature(NAME));
-        verifyNotRecognized("setFeature", NAME, () -> p.setFeature(NAME, true));
-        verifyNotRecognized("getProperty", NAME, () -> p.getProperty(NAME));
-        verifyNotRecognized("setProperty", NAME, () -> p.setProperty(NAME, "x"));
-    }
-
-    private void verifyNotRecognized(String desc, String name, Executable call) throws Exception
-    {
-        verifyException(Assertions.assertThrows(SAXNotRecognizedException.class, call, desc), name);
+        verifyFailure(SAXNotRecognizedException.class, NAME,
+                () -> p.getFeature(NAME));
+        verifyFailure(SAXNotRecognizedException.class, NAME,
+                () -> p.setFeature(NAME, true));
+        verifyFailure(SAXNotRecognizedException.class, NAME,
+                () -> p.getProperty(NAME));
+        verifyFailure(SAXNotRecognizedException.class, NAME,
+                () -> p.setProperty(NAME, "x"));
     }
 
     @Test
@@ -241,18 +262,10 @@ public class TestWstxSAXParser extends BaseWstxTest
                 assertEquals(-1, a.getIndex("nosuch"));
                 assertNull(a.getValue("nosuch"));
                 assertNull(a.getType("urn:p", "nosuch"));
-                try {
-                    a.isSpecified("nosuch");
-                    fail("Should not pass");
-                } catch (IllegalArgumentException e) {
-                    verifyException(e, "nosuch");
-                }
-                try {
-                    a.isSpecified("urn:p", "nosuch");
-                    fail("Should not pass");
-                } catch (IllegalArgumentException e) {
-                    verifyException(e, "nosuch");
-                }
+                verifyFailure(IllegalArgumentException.class, "nosuch",
+                        () -> a.isSpecified("nosuch"));
+                verifyFailure(IllegalArgumentException.class, "nosuch",
+                        () -> a.isSpecified("urn:p", "nosuch"));
                 verifyNoAttribute(a, -1);
                 verifyNoAttribute(a, 3);
             }
@@ -317,18 +330,10 @@ public class TestWstxSAXParser extends BaseWstxTest
         assertNull(a.getURI(index));
         assertNull(a.getType(index));
         assertNull(a.getValue(index));
-        try {
-            a.isSpecified(index);
-            fail("Should not pass");
-        } catch (IllegalArgumentException e) {
-            verifyException(e, "No attribute with index");
-        }
-        try {
-            a.isDeclared(index);
-            fail("Should not pass");
-        } catch (IllegalArgumentException e) {
-            verifyException(e, "No attribute with index");
-        }
+        verifyFailure(IllegalArgumentException.class, "No attribute with index",
+                () -> a.isSpecified(index));
+        verifyFailure(IllegalArgumentException.class, "No attribute with index",
+                () -> a.isDeclared(index));
     }
 
     @Test
@@ -510,12 +515,8 @@ public class TestWstxSAXParser extends BaseWstxTest
         } catch (SAXException e) {
             assertTrue("Unexpected cause: "+e.getCause(), e.getCause() instanceof IOException);
         }
-        try {
-            p.parse(new InputSource());
-            fail("Should not pass");
-        } catch (SAXException e) {
-            verifyException(e, "Invalid InputSource");
-        }
+        verifyFailure(SAXException.class, "Invalid InputSource",
+                () -> p.parse(new InputSource()));
     }
 
     private final static String ENTITY_DOC =
@@ -536,18 +537,10 @@ public class TestWstxSAXParser extends BaseWstxTest
     @Test
     public void testEntityResolverFailures() throws Exception
     {
-        try {
-            parseWithResolver((pubId, sysId) -> { throw new IOException("io-fail"); });
-            fail("Should not pass");
-        } catch (SAXException e) {
-            verifyException(e, "io-fail");
-        }
-        try {
-            parseWithResolver((pubId, sysId) -> { throw new SAXException("sax-fail"); });
-            fail("Should not pass");
-        } catch (SAXException e) {
-            verifyException(e, "sax-fail");
-        }
+        verifyFailure(SAXException.class, "io-fail",
+                () -> parseWithResolver((pubId, sysId) -> { throw new IOException("io-fail"); }));
+        verifyFailure(SAXException.class, "sax-fail",
+                () -> parseWithResolver((pubId, sysId) -> { throw new SAXException("sax-fail"); }));
     }
 
     private String parseWithResolver(EntityResolver resolver) throws Exception
@@ -616,6 +609,11 @@ public class TestWstxSAXParser extends BaseWstxTest
     // Helpers
     ///////////////////////////////////////////////////////////
      */
+
+    private void verifyFailure(Class<? extends Exception> type, String msg, Executable call)
+    {
+        verifyException(Assertions.assertThrows(type, call), msg);
+    }
 
     private static InputSource source(String xml) {
         return new InputSource(new StringReader(xml));

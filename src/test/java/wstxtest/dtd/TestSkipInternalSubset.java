@@ -1,7 +1,5 @@
 package wstxtest.dtd;
 
-import java.io.StringReader;
-
 import javax.xml.stream.*;
 
 import org.junit.jupiter.api.Test;
@@ -128,8 +126,8 @@ public class TestSkipInternalSubset extends BaseWstxTest
     private XMLStreamReader reader(String xml, int bufLen) throws XMLStreamException
     {
         XMLInputFactory f = getNewInputFactory();
-        f.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        setSupportDTD(f, false);
         f.setProperty(WstxInputProperties.P_INPUT_BUFFER_LENGTH, bufLen);
-        return f.createXMLStreamReader(new StringReader(xml));
+        return constructStreamReader(f, xml);
     }
 }

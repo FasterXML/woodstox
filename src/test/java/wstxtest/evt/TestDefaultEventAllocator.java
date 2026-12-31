@@ -31,20 +31,20 @@ public class TestDefaultEventAllocator extends BaseWstxTest
     @Test
     public void testWoodstoxReader() throws Exception
     {
-        verifyEvents(reader(), true, true);
+        verifyEvents(reader(XML), true, true);
     }
 
     // Wrapper that implements Stax2, but not Woodstox internal API
     @Test
     public void testStax2Reader() throws Exception
     {
-        verifyEvents(new StreamReader2Delegate(reader()), true, false);
+        verifyEvents(new StreamReader2Delegate(reader(XML)), true, false);
     }
 
     @Test
     public void testPlainStaxReader() throws Exception
     {
-        verifyEvents(new StreamReaderDelegate(reader()), false, false);
+        verifyEvents(new StreamReaderDelegate(reader(XML)), false, false);
     }
 
     private void verifyEvents(XMLStreamReader sr, boolean stax2, boolean nativeReader)
@@ -121,9 +121,7 @@ public class TestDefaultEventAllocator extends BaseWstxTest
     @Test
     public void testUndeclaredEntity() throws Exception
     {
-        XMLInputFactory f = getNewInputFactory();
-        f.setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES, false);
-        XMLStreamReader2 sr = constructStreamReader(f, "<root>&undeclared;</root>");
+        XMLStreamReader2 sr = reader("<root>&undeclared;</root>");
         sr.next();
         EntityReference ref = (EntityReference) next(DefaultEventAllocator.getDefaultInstance(),
                 sr, ENTITY_REFERENCE);
@@ -180,11 +178,11 @@ public class TestDefaultEventAllocator extends BaseWstxTest
         return lines;
     }
 
-    private XMLStreamReader2 reader() throws XMLStreamException
+    private XMLStreamReader2 reader(String xml) throws XMLStreamException
     {
         XMLInputFactory f = getNewInputFactory();
-        f.setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES, false);
-        return constructStreamReader(f, XML);
+        setReplaceEntities(f, false);
+        return constructStreamReader(f, xml);
     }
 
     // Skips white space in prolog

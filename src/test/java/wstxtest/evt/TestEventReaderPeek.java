@@ -57,31 +57,30 @@ public class TestEventReaderPeek extends BaseWstxTest
             XMLEventReader2 er = reader("<root>abc<leaf/></root>");
             er.nextEvent();
             er.nextEvent();
-            if (peek) {
-                er.peek();
-            }
-            try {
-                er.getElementText();
-                fail("Should not pass");
-            } catch (XMLStreamException e) {
-                // Without peeking, delegated to the stream reader; different message
-                verifyException(e, peek ? "Expected a text token" : "can not contain child");
-            }
+            // Without peeking, delegated to the stream reader; different message
+            verifyElementTextFails(er, peek,
+                    peek ? "Expected a text token" : "can not contain child");
 
             // Must be called right after START_ELEMENT
             er = reader("<root>abc<leaf/></root>");
             er.nextEvent();
             er.nextEvent();
             assertTrue(er.nextEvent().isCharacters());
-            if (peek) {
-                er.peek();
-            }
-            try {
-                er.getElementText();
-                fail("Should not pass");
-            } catch (XMLStreamException e) {
-                verifyException(e, "START_ELEMENT");
-            }
+            verifyElementTextFails(er, peek, "START_ELEMENT");
+        }
+    }
+
+    private void verifyElementTextFails(XMLEventReader2 er, boolean peek, String msg)
+        throws Exception
+    {
+        if (peek) {
+            er.peek();
+        }
+        try {
+            er.getElementText();
+            fail("Should not pass");
+        } catch (XMLStreamException e) {
+            verifyException(e, msg);
         }
     }
 
@@ -133,29 +132,27 @@ public class TestEventReaderPeek extends BaseWstxTest
             for (String content : new String[] { "abc", "<![CDATA[abc]]>" }) {
                 XMLEventReader2 er = reader("<root>"+content+"</root>");
                 er.nextTag();
-                if (peek) {
-                    er.peek();
-                }
-                try {
-                    er.nextTag();
-                    fail("Should not pass");
-                } catch (XMLStreamException e) {
-                    verifyException(e, "Only all-whitespace");
-                }
+                verifyNextTagFails(er, peek, "Only all-whitespace");
             }
 
             // DTD not skippable
             XMLEventReader2 er = reader("<!DOCTYPE root><root/>");
             assertTrue(er.nextEvent().isStartDocument());
-            if (peek) {
-                er.peek();
-            }
-            try {
-                er.nextTag();
-                fail("Should not pass");
-            } catch (XMLStreamException e) {
-                verifyException(e, "instead of START_ELEMENT");
-            }
+            verifyNextTagFails(er, peek, "instead of START_ELEMENT");
+        }
+    }
+
+    private void verifyNextTagFails(XMLEventReader2 er, boolean peek, String msg)
+        throws Exception
+    {
+        if (peek) {
+            er.peek();
+        }
+        try {
+            er.nextTag();
+            fail("Should not pass");
+        } catch (XMLStreamException e) {
+            verifyException(e, msg);
         }
     }
 
@@ -232,7 +229,7 @@ public class TestEventReaderPeek extends BaseWstxTest
     private XMLEventReader2 reader(String xml) throws XMLStreamException
     {
         XMLInputFactory f = getNewInputFactory();
-        f.setProperty(XMLInputFactory.IS_COALESCING, false);
+        setCoalescing(f, false);
         return constructEventReader(f, xml);
     }
 }

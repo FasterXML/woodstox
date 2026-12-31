@@ -1,5 +1,10 @@
 package wstxtest.io;
 
+import java.io.StringReader;
+
+import javax.xml.stream.XMLStreamReader;
+import javax.xml.transform.stream.StreamSource;
+
 import com.ctc.wstx.io.WstxInputLocation;
 import org.junit.jupiter.api.Test;
 
@@ -160,10 +165,9 @@ public class TestWstxInputLocation extends wstxtest.BaseWstxTest
     @Test
     public void testPublicIdOfDocument() throws Exception
     {
-        javax.xml.transform.stream.StreamSource src = new javax.xml.transform.stream.StreamSource(
-                new java.io.StringReader("<root/>"), "http://example.com/doc.xml");
+        StreamSource src = new StreamSource(new StringReader("<root/>"), "http://example.com/doc.xml");
         src.setPublicId("pub-id");
-        javax.xml.stream.XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(src);
+        XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(src);
         sr.next();
         assertEquals("pub-id", sr.getLocation().getPublicId());
         assertEquals("http://example.com/doc.xml", sr.getLocation().getSystemId());
