@@ -155,4 +155,18 @@ public class TestWstxInputLocation extends wstxtest.BaseWstxTest
         WstxInputLocation child = new WstxInputLocation(parent, "p2", "sys2", 10L, 2, 3);
         assertSame(parent, child.getContext());
     }
+
+    // [woodstox-core#391]: public id of the main document was not retained
+    @Test
+    public void testPublicIdOfDocument() throws Exception
+    {
+        javax.xml.transform.stream.StreamSource src = new javax.xml.transform.stream.StreamSource(
+                new java.io.StringReader("<root/>"), "http://example.com/doc.xml");
+        src.setPublicId("pub-id");
+        javax.xml.stream.XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(src);
+        sr.next();
+        assertEquals("pub-id", sr.getLocation().getPublicId());
+        assertEquals("http://example.com/doc.xml", sr.getLocation().getSystemId());
+        sr.close();
+    }
 }

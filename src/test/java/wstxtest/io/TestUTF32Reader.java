@@ -11,7 +11,7 @@ import com.ctc.wstx.api.ReaderConfig;
 import com.ctc.wstx.cfg.XmlConsts;
 import com.ctc.wstx.io.UTF32Reader;
 
-public class TestUTF32Reader extends wstxtest.BaseJUnit4Test
+public class TestUTF32Reader extends wstxtest.BaseWstxTest
 {
     @SuppressWarnings("resource")
     private UTF32Reader reader(byte[] input, boolean bigEndian) {
@@ -148,7 +148,7 @@ public class TestUTF32Reader extends wstxtest.BaseJUnit4Test
                 r.read(new char[8], 0, 8);
                 fail("Should not pass");
             } catch (IOException e) {
-                assertTrue(e.getMessage(), e.getMessage().contains("returned 0 bytes"));
+                verifyException(e, "returned 0 bytes");
             }
         }
     }
@@ -169,12 +169,12 @@ public class TestUTF32Reader extends wstxtest.BaseJUnit4Test
         assertEquals("\0ab\0", new String(cbuf));
     }
 
-    private static void verifyInvalid(Reader r, String msg) throws IOException {
+    private void verifyInvalid(Reader r, String msg) throws IOException {
         try {
             int n = r.read(new char[8], 0, 8);
             fail("Expected CharConversionException ("+msg+"), got "+n+" char(s)");
         } catch (CharConversionException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains(msg));
+            verifyException(e, msg);
         }
     }
 

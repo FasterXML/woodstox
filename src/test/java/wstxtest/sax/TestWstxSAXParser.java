@@ -7,7 +7,9 @@ import java.util.*;
 
 import javax.xml.XMLConstants;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.api.io.TempDir;
 
 import org.xml.sax.*;
@@ -30,6 +32,9 @@ public class TestWstxSAXParser extends BaseWstxTest
 {
     private final static String FEATURE_BASE = "http://xml.org/sax/features/";
     private final static String PROPERTY_BASE = "http://xml.org/sax/properties/";
+
+    /** System id for documents with relative references */
+    private final static String BASE_ID = "http://example.com/dir/doc.xml";
 
     private final static String PROP_LEXICAL = PROPERTY_BASE+"lexical-handler";
     private final static String PROP_DECL = PROPERTY_BASE+"declaration-handler";
@@ -121,30 +126,15 @@ public class TestWstxSAXParser extends BaseWstxTest
     {
         final String NAME = "http://example.com/no-such-thing";
         WstxSAXParser p = new WstxSAXParser();
-        try {
-            p.getFeature(NAME);
-            fail("Should not pass");
-        } catch (SAXNotRecognizedException e) {
-            verifyException(e, NAME);
-        }
-        try {
-            p.setFeature(NAME, true);
-            fail("Should not pass");
-        } catch (SAXNotRecognizedException e) {
-            verifyException(e, NAME);
-        }
-        try {
-            p.getProperty(NAME);
-            fail("Should not pass");
-        } catch (SAXNotRecognizedException e) {
-            verifyException(e, NAME);
-        }
-        try {
-            p.setProperty(NAME, "x");
-            fail("Should not pass");
-        } catch (SAXNotRecognizedException e) {
-            verifyException(e, NAME);
-        }
+        verifyNotRecognized("getFeature", NAME, () -> p.getFeature(NAME));
+        verifyNotRecognized("setFeature", NAME, () -> p.setFeature(NAME, true));
+        verifyNotRecognized("getProperty", NAME, () -> p.getProperty(NAME));
+        verifyNotRecognized("setProperty", NAME, () -> p.setProperty(NAME, "x"));
+    }
+
+    private void verifyNotRecognized(String desc, String name, Executable call) throws Exception
+    {
+        verifyException(Assertions.assertThrows(SAXNotRecognizedException.class, call, desc), name);
     }
 
     @Test
@@ -395,9 +385,8 @@ public class TestWstxSAXParser extends BaseWstxTest
     public void testDtdEvents() throws Exception
     {
         Recorder h = new Recorder();
-        WstxSAXParser p = parserWithAll(h);
-        InputSource src = source(DTD_DOC+"<root attr='x'><![CDATA[a]]><!--c--></root><!--post--> ");
-        src.setSystemId("http://example.com/dir/doc.xml");
+        WstxSAXParser p = parserWithDtdHandlers(h);
+        InputSource src = source(DTD_DOC+"<root attr='x'><![CDATA[a]]><!--c--></root><!--post--> ", BASE_ID);
         p.parse(src);
         assertEquals(Arrays.asList(
                 "startDTD(root)",
@@ -424,10 +413,9 @@ public class TestWstxSAXParser extends BaseWstxTest
         }) {
             Recorder h = new Recorder();
             h.failOn = event;
-            InputSource src = source(DTD_DOC+"<root attr='x'/>");
-            src.setSystemId("http://example.com/dir/doc.xml");
+            InputSource src = source(DTD_DOC+"<root attr='x'/>", BASE_ID);
             try {
-                parserWithAll(h).parse(src);
+                parserWithDtdHandlers(h).parse(src);
                 fail("Should have failed on "+event);
             } catch (SAXException e) {
                 verifyException(e, "failed: "+event);
@@ -567,16 +555,12 @@ public class TestWstxSAXParser extends BaseWstxTest
         WstxSAXParser p = new WstxSAXParser();
         // SAX parser does not expand entities by default
         p.getStaxConfig().doReplaceEntityRefs(true);
-        final StringBuilder sb = new StringBuilder();
+        TestBasicSax.TextExtractor h = new TestBasicSax.TextExtractor();
         p.setEntityResolver(resolver);
-        p.setContentHandler(new DefaultHandler() {
-            @Override
-            public void characters(char[] ch, int start, int len) { sb.append(ch, start, len); }
-        });
-        InputSource src = source(ENTITY_DOC);
-        src.setSystemId("http://example.com/dir/doc.xml");
+        p.setContentHandler(h);
+        InputSource src = source(ENTITY_DOC, BASE_ID);
         p.parse(src);
-        return sb.toString();
+        return h.getText();
     }
 
     /*
@@ -637,7 +621,13 @@ public class TestWstxSAXParser extends BaseWstxTest
         return new InputSource(new StringReader(xml));
     }
 
-    private static WstxSAXParser parserWithAll(Recorder h) throws SAXException
+    private static InputSource source(String xml, String systemId) {
+        InputSource src = source(xml);
+        src.setSystemId(systemId);
+        return src;
+    }
+
+    private static WstxSAXParser parserWithDtdHandlers(Recorder h) throws SAXException
     {
         WstxSAXParser p = new WstxSAXParser();
         p.setContentHandler(h);

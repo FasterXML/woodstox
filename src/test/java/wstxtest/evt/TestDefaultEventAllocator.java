@@ -53,14 +53,14 @@ public class TestDefaultEventAllocator extends BaseWstxTest
         XMLEventAllocator alloc = DefaultEventAllocator.getDefaultInstance();
         assertTrue(alloc.allocate(sr).isStartDocument());
 
-        DTD dtd = (DTD) next(alloc, sr, XMLStreamConstants.DTD);
+        DTD dtd = (DTD) next(alloc, sr, DTD);
         // Root name not available via basic Stax API
         if (stax2) {
             assertTrue(dtd.getDocumentTypeDeclaration().startsWith("<!DOCTYPE root"));
             assertEquals(1, dtd.getEntities().size());
         }
 
-        StartElement start = next(alloc, sr, XMLStreamConstants.START_ELEMENT).asStartElement();
+        StartElement start = next(alloc, sr, START_ELEMENT).asStartElement();
         assertEquals(new QName("urn:d", "root"), start.getName());
         assertEquals(4, start.getLocation().getLineNumber());
         verifyAttribute(start, new QName("a"), "1", true);
@@ -79,21 +79,21 @@ public class TestDefaultEventAllocator extends BaseWstxTest
         assertEquals(expNs, ns);
         assertEquals("urn:p", start.getNamespaceURI("p"));
 
-        Characters ch = next(alloc, sr, XMLStreamConstants.CHARACTERS).asCharacters();
+        Characters ch = next(alloc, sr, CHARACTERS).asCharacters();
         assertEquals("text", ch.getData());
         assertFalse(ch.isCData());
-        ch = next(alloc, sr, XMLStreamConstants.CDATA).asCharacters();
+        ch = next(alloc, sr, CDATA).asCharacters();
         assertEquals("cdata", ch.getData());
         assertTrue(ch.isCData());
 
         assertEquals("comment",
-                ((Comment) next(alloc, sr, XMLStreamConstants.COMMENT)).getText());
+                ((Comment) next(alloc, sr, COMMENT)).getText());
         ProcessingInstruction pi = (ProcessingInstruction)
-                next(alloc, sr, XMLStreamConstants.PROCESSING_INSTRUCTION);
+                next(alloc, sr, PROCESSING_INSTRUCTION);
         assertEquals("target", pi.getTarget());
         assertEquals("data", pi.getData());
 
-        EntityReference ref = (EntityReference) next(alloc, sr, XMLStreamConstants.ENTITY_REFERENCE);
+        EntityReference ref = (EntityReference) next(alloc, sr, ENTITY_REFERENCE);
         assertEquals("ent", ref.getName());
         // Declaration only available from native reader
         if (nativeReader) {
@@ -101,20 +101,20 @@ public class TestDefaultEventAllocator extends BaseWstxTest
         }
 
         // Element without attributes, namespace declarations
-        start = next(alloc, sr, XMLStreamConstants.START_ELEMENT).asStartElement();
+        start = next(alloc, sr, START_ELEMENT).asStartElement();
         assertEquals(new QName("urn:d", "leaf"), start.getName());
         assertFalse(start.getAttributes().hasNext());
         assertFalse(start.getNamespaces().hasNext());
 
         // White space in element-only content
-        ch = next(alloc, sr, XMLStreamConstants.SPACE).asCharacters();
+        ch = next(alloc, sr, SPACE).asCharacters();
         assertTrue(ch.isWhiteSpace());
         assertEquals(" ", ch.getData());
 
         assertEquals(new QName("urn:d", "leaf"),
-                next(alloc, sr, XMLStreamConstants.END_ELEMENT).asEndElement().getName());
-        next(alloc, sr, XMLStreamConstants.END_ELEMENT);
-        assertTrue(next(alloc, sr, XMLStreamConstants.END_DOCUMENT).isEndDocument());
+                next(alloc, sr, END_ELEMENT).asEndElement().getName());
+        next(alloc, sr, END_ELEMENT);
+        assertTrue(next(alloc, sr, END_DOCUMENT).isEndDocument());
         sr.close();
     }
 
@@ -126,7 +126,7 @@ public class TestDefaultEventAllocator extends BaseWstxTest
         XMLStreamReader2 sr = constructStreamReader(f, "<root>&undeclared;</root>");
         sr.next();
         EntityReference ref = (EntityReference) next(DefaultEventAllocator.getDefaultInstance(),
-                sr, XMLStreamConstants.ENTITY_REFERENCE);
+                sr, ENTITY_REFERENCE);
         assertEquals("undeclared", ref.getName());
         assertNull(ref.getDeclaration());
         sr.close();
@@ -192,7 +192,7 @@ public class TestDefaultEventAllocator extends BaseWstxTest
         throws XMLStreamException
     {
         int type = sr.next();
-        if (type == XMLStreamConstants.SPACE && expType != type) {
+        if (type == SPACE && expType != type) {
             type = sr.next();
         }
         assertTokenType(expType, type);

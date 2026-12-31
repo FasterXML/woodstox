@@ -96,16 +96,16 @@ public class TestSkipInternalSubset extends BaseWstxTest
         for (int bufLen : new int[] { 8, 9, 10, 11, 4000 }) {
             final String desc = "subset '"+subset+"', buffer "+bufLen;
             XMLStreamReader sr = reader(prolog+"<root>text</root>", bufLen);
-            assertTokenType(XMLStreamConstants.DTD, sr.next());
+            assertTokenType(DTD, sr.next());
             int type;
-            while ((type = sr.next()) == XMLStreamConstants.SPACE) { }
-            assertTokenType(XMLStreamConstants.START_ELEMENT, type);
+            while ((type = sr.next()) == SPACE) { }
+            assertTokenType(START_ELEMENT, type);
             assertEquals(desc, "root", sr.getLocalName());
             // DTD not processed, no defaults
             assertEquals(desc, 0, sr.getAttributeCount());
             assertEquals(desc, line, sr.getLocation().getLineNumber());
             assertEquals(desc, "text", sr.getElementText());
-            assertTokenType(XMLStreamConstants.END_DOCUMENT, sr.next());
+            assertTokenType(END_DOCUMENT, sr.next());
             sr.close();
         }
     }
