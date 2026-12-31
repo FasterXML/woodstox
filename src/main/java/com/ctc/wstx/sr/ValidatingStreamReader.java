@@ -476,7 +476,7 @@ public class ValidatingStreamReader
             throwFromIOE(ioe);
         }
 
-        DTDSubset extSubset = FullDTDReader.readExternalSubset(src, mConfig, intSubset,
+        DTDSubset extSubset = FullDTDReader.readExternalSubset(this, src, mConfig, intSubset,
                                                                hasConfigFlags(CFG_VALIDATE_AGAINST_DTD),
                                                                mDocXmlVersion);
         

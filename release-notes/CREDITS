@@ -248,6 +248,11 @@ Aizal Khan (@aizu-m)
 * Contributed #378: Quadratic namespace prefix lookup: `StringVector` scans all
   in-scope bindings per element and attribute
  (7.4.0)
+* Contributed #384: Size of DFA built for DTD content models is unbounded
+  (DTD validation)
+ (7.4.0)
+* Contributed #385: Bound entity values and attribute defaults in `FullDTDReader`
+ (7.4.0)
 
 Skrethel (@Skrethel)
 

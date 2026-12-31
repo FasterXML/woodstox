@@ -25,6 +25,7 @@ import org.codehaus.stax2.validation.*;
 
 import com.ctc.wstx.api.ReaderConfig;
 import com.ctc.wstx.api.ValidatorConfig;
+import com.ctc.wstx.api.WstxInputProperties;
 import com.ctc.wstx.cfg.XmlConsts;
 import com.ctc.wstx.exc.WstxIOException;
 import com.ctc.wstx.io.*;
@@ -86,16 +87,22 @@ public class DTDSchemaFactory
 
     @Override
     public boolean isPropertySupported(String propName) {
-        return mSchemaConfig.isPropertySupported(propName);
+        return isReaderProperty(propName) || mSchemaConfig.isPropertySupported(propName);
     }
 
     @Override
     public boolean setProperty(String propName, Object value) {
+        if (isReaderProperty(propName)) {
+            return mReaderConfig.setProperty(propName, value);
+        }
         return mSchemaConfig.setProperty(propName, value);
     }
 
     @Override
     public Object getProperty(String propName) {
+        if (isReaderProperty(propName)) {
+            return mReaderConfig.getProperty(propName);
+        }
         return mSchemaConfig.getProperty(propName);
     }
 
@@ -197,6 +204,18 @@ public class DTDSchemaFactory
         } catch (IOException ioe) {
             throw new WstxIOException(ioe);
         }
+    }
+
+    /**
+     * @return True for properties that configure reading of the DTD itself,
+     *   and are handled by {@link #mReaderConfig}
+     */
+    private static boolean isReaderProperty(String propName) {
+        return WstxInputProperties.P_MAX_DTD_DFA_SIZE.equals(propName)
+                || WstxInputProperties.P_MAX_DTD_DEPTH.equals(propName)
+                || WstxInputProperties.P_MAX_ENTITY_VALUE_SIZE.equals(propName)
+                || WstxInputProperties.P_MAX_ATTRIBUTE_SIZE.equals(propName)
+                || WstxInputProperties.P_MAX_CHARACTERS.equals(propName);
     }
 
     private ReaderConfig createPrivateReaderConfig()

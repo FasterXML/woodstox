@@ -80,8 +80,9 @@ public final class TokenModel
     }
 
     @Override
-    public void calcFollowPos(BitSet[] followPosSets) {
+    public long calcFollowPos(BitSet[] followPosSets) {
         // nothing to do, for tokens...
+        return 0L;
     }
 
     @Override

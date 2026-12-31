@@ -171,6 +171,13 @@ public class FullDTDReader
      */
     boolean mUsesPredefdEntities = false;
 
+    /**
+     * Total cost of DFAs constructed so far for the content models of
+     * this subset; checked against
+     * {@link com.ctc.wstx.api.WstxInputProperties#P_MAX_DTD_DFA_SIZE}.
+     */
+    int mDfaCost = 0;
+
     /*
     ///////////////////////////////////////////////////////////
     // Notation settings
@@ -477,7 +484,46 @@ public class FullDTDReader
         throws XMLStreamException
     {
         FullDTDReader r = new FullDTDReader(src, cfg, intSubset, constructFully, xmlVersion);
-        return r.parseDTD();
+        return r.parseExternalSubset();
+    }
+
+    /**
+     * Variant called when reading a document, to include external subset in the
+     * total number of characters read by the owning stream reader.
+     *
+     * @since 7.4
+     */
+    public static DTDSubset readExternalSubset(WstxInputData srcData,
+            WstxInputSource src, ReaderConfig cfg, DTDSubset intSubset,
+            boolean constructFully, int xmlVersion)
+        throws XMLStreamException
+    {
+        FullDTDReader r = new FullDTDReader(src, cfg, intSubset, constructFully, xmlVersion);
+        // Add, not assign: declaration (if any) of subset has already been counted
+        r.mTotalCharsRead += srcData.getTotalCharsRead();
+        try {
+            return r.parseExternalSubset();
+        } finally {
+            srcData.copyTotalCharsReadFrom(r);
+        }
+    }
+
+    /**
+     * Input sources are normally closed when their end is reached; but if parsing
+     * fails need to do that here, since no one else has access to them.
+     */
+    private DTDSubset parseExternalSubset() throws XMLStreamException
+    {
+        try {
+            return parseDTD();
+        } catch (XMLStreamException | RuntimeException e) {
+            try {
+                closeAllInput(false);
+            } catch (XMLStreamException e2) {
+                e.addSuppressed(e2);
+            }
+            throw e;
+        }
     }
 
     /**
@@ -501,7 +547,25 @@ public class FullDTDReader
                                                   boolean inclPEs)
         throws IOException, XMLStreamException
     {
-        ReaderConfig cfg = ReaderConfig.createFullDefaults();
+        return flattenExternalSubset(src, flattenWriter, ReaderConfig.createFullDefaults(),
+                inclComments, inclConditionals, inclPEs);
+    }
+
+    /**
+     * Variant that takes configuration to use for reading the external subset:
+     * needed, for example, to change limits like
+     * {@link com.ctc.wstx.api.WstxInputProperties#P_MAX_DTD_DFA_SIZE}.
+     *
+     * @param cfg Configuration to use; not modified
+     *
+     * @since 7.4
+     */
+    public static DTDSubset flattenExternalSubset(WstxInputSource src, Writer flattenWriter,
+                                                  ReaderConfig cfg,
+                                                  boolean inclComments, boolean inclConditionals,
+                                                  boolean inclPEs)
+        throws IOException, XMLStreamException
+    {
         // Need to create a non-shared copy to populate symbol table field
         cfg = cfg.createNonShared(new SymbolTable());
 
@@ -895,6 +959,7 @@ public class FullDTDReader
              * are still known.
              */
             mCurrInputProcessed += mInputEnd;
+            verifyMaxCharacters();
             mCurrInputRowStart -= mInputEnd;
             try {
                 int count = readFromInput();
@@ -951,6 +1016,7 @@ public class FullDTDReader
 
         // Need to update offsets properly
         mCurrInputProcessed += mInputEnd;
+        verifyMaxCharacters();
         mCurrInputRowStart -= mInputEnd;
         try {
             int count = readFromInput();
@@ -977,6 +1043,7 @@ public class FullDTDReader
         if (mFlattenWriter != null) {
             mFlattenWriter.flush(mInputBuffer, mInputEnd);
         }
+        verifyMaxCharacters();
         try {
             if (readMoreFromInput(minAmount)) {
                 if (mFlattenWriter != null) {
@@ -1487,7 +1554,7 @@ public class FullDTDReader
                     } else {
                         // Need more room?
                         if (outPtr >= outBuf.length) {
-                            outBuf = tb.finishCurrentSegment();
+                            outBuf = finishEntityValueSegment(tb);
                             outPtr = 0;
                         }
                         d -= 0x10000;
@@ -1501,7 +1568,7 @@ public class FullDTDReader
                     boolean first = true;
                     while (true) {
                         if (outPtr >= outBuf.length) { // need more room?
-                            outBuf = tb.finishCurrentSegment();
+                            outBuf = finishEntityValueSegment(tb);
                             outPtr = 0;
                         }
                         outBuf[outPtr++] = c; // starting with '&'
@@ -1534,6 +1601,8 @@ public class FullDTDReader
                 }
                 // Either '&' itself, or expanded char entity
             } else if (c == '%') { // param entity?
+                // Fail early: no need to expand if already over the limit
+                verifyEntityValueSize(tb.size() + outPtr);
                 expandPE();
                 // Need to loop over, no char available yet
                 continue;
@@ -1545,7 +1614,7 @@ public class FullDTDReader
                         if (!mNormalizeLFs) {
                             // Special handling, to output 2 chars at a time:
                             if (outPtr >= outBuf.length) { // need more room?
-                                outBuf = tb.finishCurrentSegment();
+                                outBuf = finishEntityValueSegment(tb);
                                 outPtr = 0;
                             }
                             outBuf[outPtr++] = c;
@@ -1563,13 +1632,14 @@ public class FullDTDReader
             
             // Need more room?
             if (outPtr >= outBuf.length) {
-                outBuf = tb.finishCurrentSegment();
+                outBuf = finishEntityValueSegment(tb);
                 outPtr = 0;
             }
             // Ok, let's add char to output:
             outBuf[outPtr++] = c;
         }
         tb.setCurrentLength(outPtr);
+        verifyEntityValueSize(tb.size());
         
         // Ok, now need the closing '>':
         char c = skipDtdWs(true);
@@ -1580,6 +1650,33 @@ public class FullDTDReader
         mValueBuffer = tb; // recycle, if needed later on
 
         return result;
+    }
+
+    private void verifyEntityValueSize(int size) throws XMLStreamException
+    {
+        verifyLimit("Maximum entity value size (WstxInputProperties.P_MAX_ENTITY_VALUE_SIZE)",
+                mConfig.getMaxEntityValueSize(), size);
+    }
+
+    // Only called when there is more to add, so limit can be checked here too:
+    // otherwise long (or unterminated) value would be fully buffered first
+    private char[] finishEntityValueSegment(TextBuffer tb) throws XMLStreamException
+    {
+        char[] outBuf = tb.finishCurrentSegment();
+        verifyEntityValueSize(tb.size());
+        return outBuf;
+    }
+
+    private void verifyAttrDefaultSize(int size) throws XMLStreamException
+    {
+        verifyLimit("Maximum attribute size", mConfig.getMaxAttributeSize(), size);
+    }
+
+    private char[] finishAttrDefaultSegment(TextBuffer tb) throws XMLStreamException
+    {
+        char[] outBuf = tb.finishCurrentSegment();
+        verifyAttrDefaultSize(tb.size());
+        return outBuf;
     }
 
     /**
@@ -1619,7 +1716,6 @@ public class FullDTDReader
 
         int outPtr = 0;
         char[] outBuf = tb.getCurrentSegment();
-        int outLen = outBuf.length;
 
         /* One more note: this is mostly cut'n pasted from stream reader's
          * parseNormalizedAttrValue...
@@ -1657,10 +1753,9 @@ public class FullDTDReader
                              */
                             /*
                             if (!mNormalizeLFs) {
-                                if (outPtr >= outLen) { // need more room?
+                                if (outPtr >= outBuf.length) { // need more room?
                                     outBuf = tb.finishCurrentSegment();
                                     outPtr = 0;
-                                    outLen = outBuf.length;
                                 }
                                 outBuf[outPtr++] = '\r';
                                 // c is fine to continue
@@ -1695,6 +1790,8 @@ public class FullDTDReader
                     if (d == 0) {
                         c = getNextChar(SUFFIX_IN_ENTITY_REF);
                         String id = parseEntityName(c);
+                        // Fail early: no need to expand if already over the limit
+                        verifyAttrDefaultSize(tb.size() + outPtr);
                         try {
                             mCurrAttrDefault = defVal;
                             mExpandingPE = false;
@@ -1710,7 +1807,7 @@ public class FullDTDReader
                     } else {
                         // Need more room?
                         if (outPtr >= outBuf.length) {
-                            outBuf = tb.finishCurrentSegment();
+                            outBuf = finishAttrDefaultSegment(tb);
                             outPtr = 0;
                         }
                         d -= 0x10000;
@@ -1723,15 +1820,15 @@ public class FullDTDReader
             } // if (c < CHAR_FIRST_PURE_TEXT)
                 
             // Ok, let's just add char in, whatever it was
-            if (outPtr >= outLen) { // need more room?
-                outBuf = tb.finishCurrentSegment();
+            if (outPtr >= outBuf.length) { // need more room?
+                outBuf = finishAttrDefaultSegment(tb);
                 outPtr = 0;
-                outLen = outBuf.length;
             }
             outBuf[outPtr++] = c;
         }
 
         tb.setCurrentLength(outPtr);
+        verifyAttrDefaultSize(tb.size());
         defVal.setValue(tb.contentsAsString());
         mValueBuffer = tb;
     }
@@ -2310,10 +2407,7 @@ public class FullDTDReader
             } else {
                 --mInputPtr; // let's push it back...
                 ContentSpec spec = readContentSpec(elemName, mCfgFullyValidating, 0);
-                val = spec.getSimpleValidator();
-                if (val == null) {
-                    val = new DFAValidator(DFAState.constructDFA(spec));
-                }
+                val = constructValidator(spec);
                 vldContent = XMLValidator.CONTENT_ALLOW_WS; // checked against DTD
             }
         } else if (isNameStartChar(c)) {
@@ -3079,12 +3173,24 @@ public class FullDTDReader
             return EmptyValidator.getPcdataInstance();
         }
         ContentSpec spec = ChoiceContentSpec.constructMixed(mCfgNsEnabled, m.values());
+        return constructValidator(spec);
+    }
+
+    private StructValidator constructValidator(ContentSpec spec)
+        throws XMLStreamException
+    {
         StructValidator val = spec.getSimpleValidator();
-        if (val == null) {
-            DFAState dfa = DFAState.constructDFA(spec);
-            val = new DFAValidator(dfa);
+        if (val != null) {
+            return val;
         }
-        return val;
+        final int maxCost = mConfig.getMaxDtdDfaSize();
+        DFAState dfa = DFAState.constructDFA(spec, maxCost - mDfaCost);
+        if (dfa == null) {
+            throw constructLimitViolation("Maximum DTD content model size (WstxInputProperties.P_MAX_DTD_DFA_SIZE)",
+                    maxCost);
+        }
+        mDfaCost += dfa.getCost();
+        return new DFAValidator(dfa);
     }
 
     private ContentSpec readContentSpec(final PrefixedName elemName, final boolean construct,

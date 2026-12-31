@@ -201,7 +201,18 @@ public final class WstxInputProperties
     public final static String P_MAX_ELEMENT_DEPTH = "com.ctc.wstx.maxElementDepth";
 
     /**
-     * Maximum length of input document, in characters.
+     * Maximum total number of characters to read when processing a document,
+     * including expanded content: characters of the main document, external DTD
+     * subset (unless a cached copy is used) and replacement text of each entity
+     * (general and parameter), counted every time entity is expanded.
+     * Before 7.4 only length of individual input sources was limited.
+     *<p>
+     * Limit is checked when more input is needed, so somewhat more content (up to
+     * one input buffer, or replacement text of one entity) may be processed before
+     * exception is thrown. Exception to this is XML (or text) declaration, which is
+     * counted but only after it has been completely read.
+     *<p>
+     * Default is {@link Long#MAX_VALUE}, that is, no limit.
      * @since 4.2
      */
     public final static String P_MAX_CHARACTERS = "com.ctc.wstx.maxCharacters";
@@ -254,6 +265,34 @@ public final class WstxInputProperties
      * @since 5.4 / 6.4
      */
     public final static String P_MAX_DTD_DEPTH = "com.ctc.wstx.maxDtdDepth";
+
+    /**
+     * Property of type {@link java.lang.Integer}:
+     * defines maximum total size (number of states plus number of
+     * transitions) of the DFAs constructed for the content models of all
+     * element declarations in a DTD subset, when validating against the DTD.
+     * Content models that are not deterministic may need a DFA exponential
+     * in their length.
+     *<p>
+     * Work done on the temporary follow-position sets needed to construct
+     * the DFAs also counts towards the total, at 1 per 1000 64-bit words.
+     * In addition, a content model is rejected if its follow-position sets
+     * (quadratic in the number of occurrences of element names in the model)
+     * would take more 64-bit words than what remains of the limit.
+     *
+     * @since 7.4
+     */
+    public final static String P_MAX_DTD_DFA_SIZE = "com.ctc.wstx.maxDtdDfaSize";
+
+    /**
+     * Property of type {@link java.lang.Integer}:
+     * defines maximum length (in characters) of the value of an entity
+     * declared in a DTD, after expansion of parameter entities referenced
+     * from that value.
+     *
+     * @since 7.4
+     */
+    public final static String P_MAX_ENTITY_VALUE_SIZE = "com.ctc.wstx.maxEntityValueSize";
     
     // // // Entity handling
 

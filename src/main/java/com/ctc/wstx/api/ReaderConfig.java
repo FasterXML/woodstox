@@ -54,6 +54,19 @@ public final class ReaderConfig
     // @since 5.4/6.4
     public final static int DEFAULT_MAX_DTD_DEPTH = 500;
 
+    /**
+     * Default value for {@link WstxInputProperties#P_MAX_DTD_DFA_SIZE}.
+     * Real-world DTDs stay well below this: JATS 1.3 Archiving needs
+     * about 26,600 (with MathML 3), DocBook 4.5 about 14,100 and TEI-all
+     * about 13,000.
+     *
+     * @since 7.4
+     */
+    public final static int DEFAULT_MAX_DTD_DFA_SIZE = 200000;
+
+    // @since 7.4
+    public final static int DEFAULT_MAX_ENTITY_VALUE_SIZE = 65536 * 8;
+
     /*
     ///////////////////////////////////////////////////////////////////////
     // Constants for reader properties:
@@ -157,7 +170,17 @@ public final class ReaderConfig
     /**
      * @since 7.4
      */
-    final static int PROP_MAX_ENTITY_EXPANSION_LENGTH = 71;
+    final static int PROP_MAX_DTD_DFA_SIZE = 71;
+
+    /**
+     * @since 7.4
+     */
+    final static int PROP_MAX_ENTITY_VALUE_SIZE = 72;
+
+    /**
+     * @since 7.4
+     */
+    final static int PROP_MAX_ENTITY_EXPANSION_LENGTH = 73;
 
     /*
     ////////////////////////////////////////////////
@@ -374,6 +397,11 @@ public final class ReaderConfig
         // since 5.4/6.4
         sProperties.put(WstxInputProperties.P_MAX_DTD_DEPTH,
                 PROP_MAX_DTD_DEPTH);
+        // since 7.4
+        sProperties.put(WstxInputProperties.P_MAX_DTD_DFA_SIZE,
+                PROP_MAX_DTD_DFA_SIZE);
+        sProperties.put(WstxInputProperties.P_MAX_ENTITY_VALUE_SIZE,
+                PROP_MAX_ENTITY_VALUE_SIZE);
 
         sProperties.put(WstxInputProperties.P_MAX_CHARACTERS, PROP_MAX_CHARACTERS);
         sProperties.put(WstxInputProperties.P_CUSTOM_INTERNAL_ENTITIES,
@@ -442,6 +470,10 @@ public final class ReaderConfig
 
     // since 5.4/6.4
     protected int mMaxDtdDepth = DEFAULT_MAX_DTD_DEPTH;
+
+    // since 7.4
+    protected int mMaxDtdDfaSize = DEFAULT_MAX_DTD_DFA_SIZE;
+    protected int mMaxEntityValueSize = DEFAULT_MAX_ENTITY_VALUE_SIZE;
 
     /**
      * Base URL to use as the resolution context for relative entity
@@ -595,6 +627,8 @@ public final class ReaderConfig
             mMaxEntityCount = base.mMaxEntityCount;
             mMaxEntityExpansionLength = base.mMaxEntityExpansionLength;
             mMaxDtdDepth = base.mMaxDtdDepth;
+            mMaxDtdDfaSize = base.mMaxDtdDfaSize;
+            mMaxEntityValueSize = base.mMaxEntityValueSize;
         }
 
         /* Ok, let's then see if we can find a buffer recycler. Since they
@@ -664,6 +698,8 @@ public final class ReaderConfig
         rc.mMaxEntityCount = mMaxEntityCount;
         rc.mMaxEntityExpansionLength = mMaxEntityExpansionLength;
         rc.mMaxDtdDepth = mMaxDtdDepth;
+        rc.mMaxDtdDfaSize = mMaxDtdDfaSize;
+        rc.mMaxEntityValueSize = mMaxEntityValueSize;
         rc.mAllowSurrogatePairEntities = mAllowSurrogatePairEntities;
         if (mSpecialProperties != null) {
             int len = mSpecialProperties.length;
@@ -834,6 +870,16 @@ public final class ReaderConfig
     public long getMaxEntityExpansionLength() { return mMaxEntityExpansionLength; }
 
     public int getMaxDtdDepth() { return mMaxDtdDepth; }
+
+    /**
+     * @since 7.4
+     */
+    public int getMaxDtdDfaSize() { return mMaxDtdDfaSize; }
+
+    /**
+     * @since 7.4
+     */
+    public int getMaxEntityValueSize() { return mMaxEntityValueSize; }
 
     public long getMaxCharacters() { return mMaxCharacters; }
     public long getMaxTextLength() { return mMaxTextLength; }
@@ -1239,6 +1285,14 @@ public final class ReaderConfig
     // @since 5.4/6.4
     public void setMaxDtdDepth(int value) {
         mMaxDtdDepth = value;
+    }
+    // @since 7.4
+    public void setMaxDtdDfaSize(int value) {
+        mMaxDtdDfaSize = value;
+    }
+    // @since 7.4
+    public void setMaxEntityValueSize(int value) {
+        mMaxEntityValueSize = value;
     }
 
     public void setCustomInternalEntities(Map<String,?> m)
@@ -1748,6 +1802,10 @@ public final class ReaderConfig
             return getMaxEntityExpansionLength();
         case PROP_MAX_DTD_DEPTH:
             return getMaxDtdDepth();
+        case PROP_MAX_DTD_DFA_SIZE:
+            return getMaxDtdDfaSize();
+        case PROP_MAX_ENTITY_VALUE_SIZE:
+            return getMaxEntityValueSize();
 
         case PROP_MIN_TEXT_SEGMENT:
             return getShortestReportedTextSegment();
@@ -1951,6 +2009,12 @@ public final class ReaderConfig
             break;
         case PROP_MAX_DTD_DEPTH:
             setMaxDtdDepth(ArgUtil.convertToInt(propName, value, 1));
+            break;
+        case PROP_MAX_DTD_DFA_SIZE:
+            setMaxDtdDfaSize(ArgUtil.convertToInt(propName, value, 1));
+            break;
+        case PROP_MAX_ENTITY_VALUE_SIZE:
+            setMaxEntityValueSize(ArgUtil.convertToInt(propName, value, 1));
             break;
             
         case PROP_MIN_TEXT_SEGMENT:
