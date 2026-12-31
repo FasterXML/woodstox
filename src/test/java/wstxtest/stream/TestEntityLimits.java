@@ -10,7 +10,9 @@ import org.codehaus.stax2.validation.XMLValidationSchemaFactory;
 
 import com.ctc.wstx.api.ReaderConfig;
 import com.ctc.wstx.api.WstxInputProperties;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /**
  * Tests that verify that it is possible to limit aspects of general parsed
@@ -192,12 +194,7 @@ public class TestEntityLimits
             public void close() { }
         };
         XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(r);
-        try {
-            streamAndSkip(sr);
-            fail("Should have failed with limit: "+msg);
-        } catch (XMLStreamException e) {
-            verifyException(e, msg);
-        }
+        verifyLimitFail(() -> streamAndSkip(sr), msg);
         sr.close();
         // default limit is 512k; may overshoot by a buffer segment
         assertTrue("Should stop reading soon after limit, read: "+count[0],
@@ -209,9 +206,10 @@ public class TestEntityLimits
     @Test
     public void testSurrogatePairInAttributeDefault() throws XMLStreamException
     {
-        final String tail = repeat("y", 6000);
+        // Segment boundaries at 500 and 1500 chars
+        final String tail = repeat("y", 2500);
         XMLInputFactory f = getNewInputFactory();
-        for (int i = 0; i < 3000; ++i) {
+        for (int i = 0; i < 1600; ++i) {
             final String head = repeat("x", i);
             XMLStreamReader sr = constructStreamReader(f,
                     "<!DOCTYPE root [<!ATTLIST root attr CDATA '"
@@ -246,33 +244,23 @@ public class TestEntityLimits
             verifyEventsPass(f, attr);
 
             f.setProperty(WstxInputProperties.P_MAX_ATTRIBUTE_SIZE, 150);
-            verifyEventsFail(f, attr, "Maximum attribute size");
+            verifyLimitFail(() -> verifyEventsPass(f, attr), "Maximum attribute size");
         }
         // Declaration itself is long too, so need long value to exceed limit
         final String longEntity = entity.replace(repeat("x", 100), repeat("x", 5000));
         XMLInputFactory f = getNewInputFactory();
         f.setProperty(WstxInputProperties.P_MAX_ENTITY_VALUE_SIZE, 8000);
-        verifyEventsFail(f, longEntity, "Maximum entity value size");
+        verifyLimitFail(() -> verifyEventsPass(f, longEntity), "Maximum entity value size");
     }
 
     private void verifyEventsPass(XMLInputFactory f, String XML)
         throws XMLStreamException
     {
-        XMLEventReader er = f.createXMLEventReader(new StringReader(XML));
+        XMLEventReader er = constructEventReader(f, XML);
         while (er.hasNext()) {
             er.nextEvent();
         }
         er.close();
-    }
-
-    private void verifyEventsFail(XMLInputFactory f, String XML, String msg)
-    {
-        try {
-            verifyEventsPass(f, XML);
-            fail("Should have failed with limit: "+msg);
-        } catch (XMLStreamException e) {
-            verifyException(e, msg);
-        }
     }
 
     // Limits have to be configurable when loading DTD via schema factory, too
@@ -295,12 +283,7 @@ public class TestEntityLimits
                 XMLValidationSchema.SCHEMA_ID_DTD);
         assertTrue(f.isPropertySupported(prop));
         assertEquals(Integer.valueOf(defaultValue), f.getProperty(prop));
-        try {
-            f.createSchema(new StringReader(dtd));
-            fail("Should have failed with limit: "+msg);
-        } catch (XMLStreamException e) {
-            verifyException(e, msg);
-        }
+        verifyLimitFail(() -> f.createSchema(new StringReader(dtd)), msg);
         assertTrue(f.setProperty(prop, 600000));
         assertNotNull(f.createSchema(new StringReader(dtd)));
     }
@@ -322,12 +305,12 @@ public class TestEntityLimits
         throws XMLStreamException
     {
         XMLStreamReader sr = constructStreamReader(f, XML);
-        try {
-            streamAndSkip(sr);
-            fail("Should have failed with limit: "+msg);
-        } catch (XMLStreamException e) {
-            verifyException(e, msg);
-        }
+        verifyLimitFail(() -> streamAndSkip(sr), msg);
         sr.close();
+    }
+
+    private void verifyLimitFail(Executable action, String msg)
+    {
+        verifyException(Assertions.assertThrows(XMLStreamException.class, action), msg);
     }
 }
