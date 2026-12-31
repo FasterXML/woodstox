@@ -985,7 +985,6 @@ public abstract class StreamScanner
              * are still known.
              */
             mCurrInputProcessed += mInputEnd;
-            verifyMaxCharacters();
             mCurrInputRowStart -= mInputEnd;
             int count;
             try {
@@ -1046,7 +1045,6 @@ public abstract class StreamScanner
         // Need to update offsets properly
         mCurrInputProcessed += mInputEnd;
         mCurrInputRowStart -= mInputEnd;
-        verifyMaxCharacters();
         try {
             int count = readFromInput();
             return (count > 0);
@@ -1085,7 +1083,6 @@ public abstract class StreamScanner
         if (currAmount >= minAmount) {
             return true;
         }
-        verifyMaxCharacters();
         try {
             return readMoreFromInput(minAmount);
         } catch (IOException ie) {
@@ -1095,14 +1092,15 @@ public abstract class StreamScanner
 
     /**
      * Method that all reads via {@link WstxInputSource#readInto} should go through,
-     * to ensure that content of expanded entities is counted against the
-     * maximum entity expansion length.
+     * to ensure that limits on total number of characters, and on length of
+     * entity expansion, are enforced.
      *
      * @since 7.4
      */
     protected final int readFromInput()
         throws IOException, XMLStreamException
     {
+        verifyMaxCharacters();
         int count = mInput.readInto(this);
         if (count > 0) {
             verifyEntityExpansionLength(count);
@@ -1118,9 +1116,10 @@ public abstract class StreamScanner
     protected final boolean readMoreFromInput(int minAmount)
         throws IOException, XMLStreamException
     {
-        int currAmount = mInputEnd - mInputPtr;
+        verifyMaxCharacters();
+        final long prevCharsRead = mTotalCharsRead;
         if (mInput.readMore(this, minAmount)) {
-            verifyEntityExpansionLength((mInputEnd - mInputPtr) - currAmount);
+            verifyEntityExpansionLength(mTotalCharsRead - prevCharsRead);
             return true;
         }
         return false;
@@ -2498,7 +2497,7 @@ public abstract class StreamScanner
      *
      * @since 7.4
      */
-    protected final void verifyMaxCharacters() throws XMLStreamException
+    private void verifyMaxCharacters() throws XMLStreamException
     {
         verifyLimit("Maximum document characters", mConfig.getMaxCharacters(), mTotalCharsRead);
     }
@@ -2520,7 +2519,7 @@ public abstract class StreamScanner
      *
      * @since 7.4
      */
-    private void verifyEntityExpansionLength(int count)
+    private void verifyEntityExpansionLength(long count)
         throws XMLStreamException
     {
         if (mInput != mRootInput) {

@@ -149,16 +149,7 @@ public class TestEntityLimits
 
         // but not with a limit below it
         f.setProperty(WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH, 100L);
-        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(XML));
-        assertTokenType(DTD, sr.next());
-        assertTokenType(START_ELEMENT, sr.next());
-        try {
-            sr.getElementText();
-            fail("Should have failed with entity expansion length limit");
-        } catch (XMLStreamException e) {
-            verifyException(e, "Maximum entity expansion length");
-        }
-        sr.close();
+        verifyLimitFail(f, XML, "Maximum entity expansion length");
     }
 
     /**
@@ -176,16 +167,7 @@ public class TestEntityLimits
 
         // but not with a limit below what reading of the DTD itself expands
         // (200 chars), even though expanding "&top;" in content would be fine (160 chars)
-        XMLStreamReader sr = getExtDtdFactory(180L).createXMLStreamReader(new StringReader(XML));
-        try {
-            while (sr.hasNext()) {
-                sr.next();
-            }
-            fail("Should have failed with entity expansion length limit");
-        } catch (XMLStreamException e) {
-            verifyException(e, "Maximum entity expansion length");
-        }
-        sr.close();
+        verifyLimitFail(getExtDtdFactory(180L), XML, "Maximum entity expansion length");
     }
 
     private void verifyExpandedLength(XMLInputFactory f, String xml, int expLength)
