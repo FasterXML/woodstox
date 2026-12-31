@@ -69,6 +69,9 @@ Project: woodstox
   that refer to undefined entities
   (also fix incorrect attribute type, id and notation index information with
    undeclared or missing attributes)
+#389: Report undefined ids referenced by default values of `IDREF`/`IDREFS` attributes
+  in DTD validation (only explicit attribute values were checked)
+  (also fix element names in "Unexpected root element" validation error message)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.3 (from 4.3.1)
 

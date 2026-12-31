@@ -66,7 +66,7 @@ public class TestStructuralValidation
                 sw.writeStartElement("branch");
                 fail(modeDesc+" Expected a validation exception when trying to write wrong root element");
             } catch (XMLValidationException vex) {
-                assertMessageContains(vex, "Unexpected root element <branch>; expected <branch> as per DOCTYPE declaration");
+                assertMessageContains(vex, "Unexpected root element <branch>; expected <root> as per DOCTYPE declaration");
             }
             // should not continue after exception; state may not be valid
             
@@ -87,7 +87,7 @@ public class TestStructuralValidation
                 sw.writeEmptyElement("branch");
                 fail(modeDesc+" Expected a validation exception when trying to write wrong root element");
             } catch (XMLValidationException vex) {
-                assertMessageContains(vex, "Unexpected root element <branch>; expected <branch> as per DOCTYPE declaration");
+                assertMessageContains(vex, "Unexpected root element <branch>; expected <root> as per DOCTYPE declaration");
             }
         }
     }

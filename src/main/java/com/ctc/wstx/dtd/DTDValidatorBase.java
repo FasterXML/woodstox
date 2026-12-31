@@ -570,6 +570,14 @@ public abstract class DTDValidatorBase
         if (def == null) {
             ExceptionUtil.throwInternal("null default attribute value");
         }
+        // Value itself was validated when parsing DTD, but ids it refers to have to
+        // be defined in the document, same as with explicit attribute values
+        if (reallyValidating()) {
+            final int type = attr.getValueType();
+            if (type == DTDAttribute.TYPE_IDREF || type == DTDAttribute.TYPE_IDREFS) {
+                attr.validate(this, def, false);
+            }
+        }
         PrefixedName an = attr.getName();
         // Ok, do we need to find the URI?
         String prefix = an.getPrefix();
