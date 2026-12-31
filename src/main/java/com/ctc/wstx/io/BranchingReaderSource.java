@@ -97,6 +97,9 @@ public final class BranchingReaderSource
     public void endBranch(int endOffset)
     {
         if (mBranchBuffer != null) {
+            // If parsing failed within an expanded entity, offset refers to
+            // buffer of that entity, not ours: must not read past our content
+            endOffset = Math.min(endOffset, mInputLast);
             if (endOffset > mBranchStartOffset) {
                 appendBranched(mBranchStartOffset, endOffset);
             }

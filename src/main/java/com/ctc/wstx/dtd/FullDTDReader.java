@@ -1512,7 +1512,7 @@ public class FullDTDReader
                     } else {
                         // Need more room?
                         if (outPtr >= outBuf.length) {
-                            outBuf = tb.finishCurrentSegment();
+                            outBuf = finishEntityValueSegment(tb);
                             outPtr = 0;
                         }
                         d -= 0x10000;
@@ -1526,7 +1526,7 @@ public class FullDTDReader
                     boolean first = true;
                     while (true) {
                         if (outPtr >= outBuf.length) { // need more room?
-                            outBuf = tb.finishCurrentSegment();
+                            outBuf = finishEntityValueSegment(tb);
                             outPtr = 0;
                         }
                         outBuf[outPtr++] = c; // starting with '&'
@@ -1559,6 +1559,8 @@ public class FullDTDReader
                 }
                 // Either '&' itself, or expanded char entity
             } else if (c == '%') { // param entity?
+                // Fail early: no need to expand if already over the limit
+                verifyEntityValueSize(tb.size() + outPtr);
                 expandPE();
                 // Need to loop over, no char available yet
                 continue;
@@ -1570,7 +1572,7 @@ public class FullDTDReader
                         if (!mNormalizeLFs) {
                             // Special handling, to output 2 chars at a time:
                             if (outPtr >= outBuf.length) { // need more room?
-                                outBuf = tb.finishCurrentSegment();
+                                outBuf = finishEntityValueSegment(tb);
                                 outPtr = 0;
                             }
                             outBuf[outPtr++] = c;
@@ -1588,13 +1590,14 @@ public class FullDTDReader
             
             // Need more room?
             if (outPtr >= outBuf.length) {
-                outBuf = tb.finishCurrentSegment();
+                outBuf = finishEntityValueSegment(tb);
                 outPtr = 0;
             }
             // Ok, let's add char to output:
             outBuf[outPtr++] = c;
         }
         tb.setCurrentLength(outPtr);
+        verifyEntityValueSize(tb.size());
         
         // Ok, now need the closing '>':
         char c = skipDtdWs(true);
@@ -1605,6 +1608,33 @@ public class FullDTDReader
         mValueBuffer = tb; // recycle, if needed later on
 
         return result;
+    }
+
+    private void verifyEntityValueSize(int size) throws XMLStreamException
+    {
+        verifyLimit("Maximum entity value size (WstxInputProperties.P_MAX_ENTITY_VALUE_SIZE)",
+                mConfig.getMaxEntityValueSize(), size);
+    }
+
+    // Only called when there is more to add, so limit can be checked here too:
+    // otherwise long (or unterminated) value would be fully buffered first
+    private char[] finishEntityValueSegment(TextBuffer tb) throws XMLStreamException
+    {
+        char[] outBuf = tb.finishCurrentSegment();
+        verifyEntityValueSize(tb.size());
+        return outBuf;
+    }
+
+    private void verifyAttrDefaultSize(int size) throws XMLStreamException
+    {
+        verifyLimit("Maximum attribute size", mConfig.getMaxAttributeSize(), size);
+    }
+
+    private char[] finishAttrDefaultSegment(TextBuffer tb) throws XMLStreamException
+    {
+        char[] outBuf = tb.finishCurrentSegment();
+        verifyAttrDefaultSize(tb.size());
+        return outBuf;
     }
 
     /**
@@ -1644,7 +1674,6 @@ public class FullDTDReader
 
         int outPtr = 0;
         char[] outBuf = tb.getCurrentSegment();
-        int outLen = outBuf.length;
 
         /* One more note: this is mostly cut'n pasted from stream reader's
          * parseNormalizedAttrValue...
@@ -1682,10 +1711,9 @@ public class FullDTDReader
                              */
                             /*
                             if (!mNormalizeLFs) {
-                                if (outPtr >= outLen) { // need more room?
+                                if (outPtr >= outBuf.length) { // need more room?
                                     outBuf = tb.finishCurrentSegment();
                                     outPtr = 0;
-                                    outLen = outBuf.length;
                                 }
                                 outBuf[outPtr++] = '\r';
                                 // c is fine to continue
@@ -1720,6 +1748,8 @@ public class FullDTDReader
                     if (d == 0) {
                         c = getNextChar(SUFFIX_IN_ENTITY_REF);
                         String id = parseEntityName(c);
+                        // Fail early: no need to expand if already over the limit
+                        verifyAttrDefaultSize(tb.size() + outPtr);
                         try {
                             mCurrAttrDefault = defVal;
                             mExpandingPE = false;
@@ -1735,7 +1765,7 @@ public class FullDTDReader
                     } else {
                         // Need more room?
                         if (outPtr >= outBuf.length) {
-                            outBuf = tb.finishCurrentSegment();
+                            outBuf = finishAttrDefaultSegment(tb);
                             outPtr = 0;
                         }
                         d -= 0x10000;
@@ -1748,15 +1778,15 @@ public class FullDTDReader
             } // if (c < CHAR_FIRST_PURE_TEXT)
                 
             // Ok, let's just add char in, whatever it was
-            if (outPtr >= outLen) { // need more room?
-                outBuf = tb.finishCurrentSegment();
+            if (outPtr >= outBuf.length) { // need more room?
+                outBuf = finishAttrDefaultSegment(tb);
                 outPtr = 0;
-                outLen = outBuf.length;
             }
             outBuf[outPtr++] = c;
         }
 
         tb.setCurrentLength(outPtr);
+        verifyAttrDefaultSize(tb.size());
         defVal.setValue(tb.contentsAsString());
         mValueBuffer = tb;
     }
