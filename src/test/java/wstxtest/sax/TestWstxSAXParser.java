@@ -629,19 +629,38 @@ public class TestWstxSAXParser extends BaseWstxTest
         assertTrue(h.fatalErrors.isEmpty());
     }
 
-    // Exception by ErrorHandler ends parsing; passed as is
+    // Exception by ErrorHandler ends parsing; passed as is. Problems both in content
+    // and in DTD; latter handled differently if there is a LexicalHandler
     @Test
     public void testExceptionFromErrorHandler() throws Exception
     {
-        final SAXException ex = new SAXException("from handler");
+        final String INVALID_DTD =
+                "<!DOCTYPE root [<!ELEMENT root ANY><!ATTLIST root type (a|b) 'c'>]><root/>";
+        for (String xml : new String[] { INVALID_DOC, INVALID_DTD }) {
+            for (boolean lexical : new boolean[] { false, true }) {
+                verifyErrorHandlerException(xml, lexical, new SAXException("from handler"));
+                verifyErrorHandlerException(xml, lexical, new SAXParseException("from handler", null));
+            }
+        }
+    }
+
+    private void verifyErrorHandlerException(String xml, boolean lexical, SAXException ex)
+        throws Exception
+    {
         WstxSAXParser p = new WstxSAXParser();
         p.setFeature(FEATURE_BASE+"validation", true);
-        p.setErrorHandler(new DefaultHandler() {
+        Recorder h = new Recorder() {
             @Override
             public void error(SAXParseException e) throws SAXException { throw ex; }
-        });
-        assertSame(ex, Assertions.assertThrows(SAXException.class,
-                () -> p.parse(source(INVALID_DOC))));
+        };
+        p.setErrorHandler(h);
+        if (lexical) {
+            p.setProperty(PROP_LEXICAL, h);
+        }
+        String desc = "lexical="+lexical+": "+xml;
+        assertSame(desc, ex, Assertions.assertThrows(SAXException.class,
+                () -> p.parse(source(xml))));
+        assertTrue(desc, h.fatalErrors.isEmpty());
     }
 
     @Test
@@ -769,7 +788,7 @@ public class TestWstxSAXParser extends BaseWstxTest
             add("comment("+new String(ch, start, len)+")");
         }
         @Override
-        public void error(SAXParseException e) { errors.add(e); }
+        public void error(SAXParseException e) throws SAXException { errors.add(e); }
         @Override
         public void fatalError(SAXParseException e) { fatalErrors.add(e); }
         @Override

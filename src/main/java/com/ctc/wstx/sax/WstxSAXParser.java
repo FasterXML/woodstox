@@ -618,6 +618,13 @@ public class WstxSAXParser
         // make sure state is not carried forward. Thus:
         cfg.resetState();
 
+        // Content of entities can only be validated if they are expanded: so must
+        // do that when validating, even if not otherwise enabled
+        final boolean replaceEntityRefs = cfg.willReplaceEntityRefs();
+        if (cfg.willValidateWithDTD() && cfg.willSupportDTDs()) {
+            cfg.doReplaceEntityRefs(true);
+        }
+
         try {
             String inputEnc = input.getEncoding();
             String publicId = input.getPublicId();
@@ -661,6 +668,7 @@ public class WstxSAXParser
         } catch (Exception e) {
             throwSaxException(e);
         } finally {
+            cfg.doReplaceEntityRefs(replaceEntityRefs);
             // Could try holding onto the buffers, too... but
             // maybe it's better to allow them to be reclaimed, if
             // needed by GC
@@ -790,11 +798,7 @@ public class WstxSAXParser
                 String pubId = mScanner.getDTDPublicId();
                 mLexicalHandler.startDTD(rootName, pubId, sysId);
                 // Ok, let's get rest (if any) read:
-                try {
-                    /*DTDInfo dtdInfo =*/ mScanner.getDTDInfo();
-                } catch (WrappedSaxException wse) {
-                    throw wse.getSaxException();
-                }
+                /*DTDInfo dtdInfo =*/ mScanner.getDTDInfo();
                 mLexicalHandler.endDTD();
             }
             break;

@@ -11,6 +11,7 @@ import javax.xml.stream.XMLInputFactory;
 
 import org.junit.jupiter.api.Test;
 import org.xml.sax.*;
+import org.xml.sax.ext.DefaultHandler2;
 import org.xml.sax.helpers.DefaultHandler;
 
 import com.ctc.wstx.sax.WstxSAXParserFactory;
@@ -61,6 +62,78 @@ public class TestWstxSAXParserFactory extends BaseWstxTest
         for (boolean state : new boolean[] { true, false }) {
             spf.setFeature(FEAT_VALIDATION, state);
             verifyValidating(spf, state);
+        }
+    }
+
+    // Entities not expanded by default, but have to be to validate their content
+    @Test
+    public void testValidatingEntityContent() throws Exception
+    {
+        final String DTD = "<!DOCTYPE root [<!ELEMENT root (leaf)><!ELEMENT leaf EMPTY>"
+                +"<!ENTITY ok '<leaf/>'><!ENTITY bad '<other/>'>]>";
+        for (boolean lexical : new boolean[] { false, true }) {
+            SAXParserFactory spf = new WstxSAXParserFactory();
+            spf.setValidating(true);
+            XMLReader r = spf.newSAXParser().getXMLReader();
+            assertEquals(Arrays.asList("root", "leaf"),
+                    parseEntity(r, lexical, DTD+"<root>&ok;</root>"));
+            List<String> events = parseEntity(r, lexical, DTD+"<root>&bad;</root>");
+            assertTrue(""+events, events.contains("error") && events.contains("other"));
+
+            // but if not validating, not expanded; even if parser reused
+            r.setFeature(FEAT_VALIDATION, false);
+            assertEquals(Arrays.asList("root", lexical ? "entity:ok" : "skipped:ok"),
+                    parseEntity(r, lexical, DTD+"<root>&ok;</root>"));
+        }
+    }
+
+    private List<String> parseEntity(XMLReader r, boolean lexical, String xml) throws Exception
+    {
+        final List<String> events = new ArrayList<>();
+        DefaultHandler2 h = new DefaultHandler2() {
+            @Override
+            public void startElement(String uri, String ln, String qn, Attributes a) { events.add(qn); }
+            @Override
+            public void startEntity(String name) { events.add("entity:"+name); }
+            @Override
+            public void skippedEntity(String name) { events.add("skipped:"+name); }
+            @Override
+            public void error(SAXParseException e) { events.add("error"); }
+        };
+        r.setContentHandler(h);
+        r.setErrorHandler(h);
+        r.setProperty("http://xml.org/sax/properties/lexical-handler", lexical ? h : null);
+        r.parse(source(xml));
+        return events;
+    }
+
+    // External entities are read when validating, unless disabled
+    @Test
+    public void testValidatingExternalEntity() throws Exception
+    {
+        final String XML = "<!DOCTYPE root [<!ELEMENT root (#PCDATA)>"
+                +"<!ENTITY ext SYSTEM 'http://example.com/ext.xml'>]><root>&ext;</root>";
+        for (boolean validating : new boolean[] { false, true }) {
+            for (boolean external : new boolean[] { false, true }) {
+                final List<String> resolved = new ArrayList<>();
+                SAXParserFactory spf = new WstxSAXParserFactory();
+                spf.setValidating(validating);
+                spf.setFeature("http://xml.org/sax/features/external-general-entities", external);
+                XMLReader r = spf.newSAXParser().getXMLReader();
+                r.setEntityResolver((publicId, systemId) -> {
+                    resolved.add(systemId);
+                    return source("text");
+                });
+                InputSource src = source(XML);
+                src.setSystemId("http://example.com/doc.xml");
+                try {
+                    r.parse(src);
+                } catch (SAXException e) { // may fail if support disabled
+                    assertFalse("Should not fail: "+e.getMessage(), external);
+                }
+                assertEquals("validating="+validating+", external="+external,
+                        (validating && external) ? 1 : 0, resolved.size());
+            }
         }
     }
 

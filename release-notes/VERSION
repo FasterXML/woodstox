@@ -86,6 +86,7 @@ Project: woodstox
 #392: Make `WstxSAXParserFactory` honor `setNamespaceAware()` and `setValidating()`: were
   ignored, so parsers were always namespace-aware and non-validating unless matching
   SAX features were set
+  (NOTE: validating SAX parsers now expand entities, including external ones if enabled)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.3 (from 4.3.1)
 
