@@ -83,7 +83,7 @@ Project: woodstox
    return configured value of `namespace-prefixes` from `WstxSAXParser.getFeature()`;
    and do not count namespace declarations as attributes if that feature is disabled
    for a reused parser)
-- Make `WstxSAXParserFactory` honor `setNamespaceAware()` and `setValidating()`: were
+#392: Make `WstxSAXParserFactory` honor `setNamespaceAware()` and `setValidating()`: were
   ignored, so parsers were always namespace-aware and non-validating unless matching
   SAX features were set
   (also report `namespace-prefixes` as enabled if namespace support is disabled, same
