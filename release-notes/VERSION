@@ -58,6 +58,8 @@ Project: woodstox
 #385: Size of entity values and attribute defaults expanded in `FullDTDReader` is
   unbounded (limit by new `WstxInputProperties.P_MAX_ENTITY_VALUE_SIZE` and existing
   `P_MAX_ATTRIBUTE_SIZE`, respectively)
+  (also fix corruption of attribute defaults with a character entity above U+FFFF
+   at internal buffer boundary)
  (contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)

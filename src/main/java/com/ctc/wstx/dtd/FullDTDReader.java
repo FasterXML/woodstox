@@ -1512,7 +1512,7 @@ public class FullDTDReader
                     } else {
                         // Need more room?
                         if (outPtr >= outBuf.length) {
-                            outBuf = tb.finishCurrentSegment();
+                            outBuf = finishEntityValueSegment(tb);
                             outPtr = 0;
                         }
                         d -= 0x10000;
@@ -1526,7 +1526,7 @@ public class FullDTDReader
                     boolean first = true;
                     while (true) {
                         if (outPtr >= outBuf.length) { // need more room?
-                            outBuf = tb.finishCurrentSegment();
+                            outBuf = finishEntityValueSegment(tb);
                             outPtr = 0;
                         }
                         outBuf[outPtr++] = c; // starting with '&'
@@ -1572,7 +1572,7 @@ public class FullDTDReader
                         if (!mNormalizeLFs) {
                             // Special handling, to output 2 chars at a time:
                             if (outPtr >= outBuf.length) { // need more room?
-                                outBuf = tb.finishCurrentSegment();
+                                outBuf = finishEntityValueSegment(tb);
                                 outPtr = 0;
                             }
                             outBuf[outPtr++] = c;
@@ -1590,7 +1590,7 @@ public class FullDTDReader
             
             // Need more room?
             if (outPtr >= outBuf.length) {
-                outBuf = tb.finishCurrentSegment();
+                outBuf = finishEntityValueSegment(tb);
                 outPtr = 0;
             }
             // Ok, let's add char to output:
@@ -1616,9 +1616,25 @@ public class FullDTDReader
                 mConfig.getMaxEntityValueSize(), size);
     }
 
+    // Only called when there is more to add, so limit can be checked here too:
+    // otherwise long (or unterminated) value would be fully buffered first
+    private char[] finishEntityValueSegment(TextBuffer tb) throws XMLStreamException
+    {
+        char[] outBuf = tb.finishCurrentSegment();
+        verifyEntityValueSize(tb.size());
+        return outBuf;
+    }
+
     private void verifyAttrDefaultSize(int size) throws XMLStreamException
     {
         verifyLimit("Maximum attribute size", mConfig.getMaxAttributeSize(), size);
+    }
+
+    private char[] finishAttrDefaultSegment(TextBuffer tb) throws XMLStreamException
+    {
+        char[] outBuf = tb.finishCurrentSegment();
+        verifyAttrDefaultSize(tb.size());
+        return outBuf;
     }
 
     /**
@@ -1751,8 +1767,9 @@ public class FullDTDReader
                     } else {
                         // Need more room?
                         if (outPtr >= outBuf.length) {
-                            outBuf = tb.finishCurrentSegment();
+                            outBuf = finishAttrDefaultSegment(tb);
                             outPtr = 0;
+                            outLen = outBuf.length;
                         }
                         d -= 0x10000;
                         outBuf[outPtr++] = (char) ((d >> 10)  + 0xD800);;
@@ -1765,7 +1782,7 @@ public class FullDTDReader
                 
             // Ok, let's just add char in, whatever it was
             if (outPtr >= outLen) { // need more room?
-                outBuf = tb.finishCurrentSegment();
+                outBuf = finishAttrDefaultSegment(tb);
                 outPtr = 0;
                 outLen = outBuf.length;
             }
