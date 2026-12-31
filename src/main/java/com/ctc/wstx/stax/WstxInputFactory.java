@@ -135,9 +135,13 @@ public class WstxInputFactory
 
     /**
      * Actual current 'parent' symbol table; concrete instances will be
-     * created from this instance using <code>makeChild</code> method
+     * created from this instance using <code>makeChild</code> method.
+     *<p>
+     * Specific to this factory, not shared with others. Volatile since
+     * {@link #updateSymbolTable} may replace it while other threads are
+     * creating readers.
      */
-    private SymbolTable mSymbols = mRootSymbols;
+    private volatile SymbolTable mSymbols = mRootSymbols.makeChild();
 
     /*
     ///////////////////////////////////////////////////////////////////////
@@ -213,7 +217,7 @@ public class WstxInputFactory
             if (t.size() > MAX_SYMBOL_TABLE_SIZE || 
                 t.version() > MAX_SYMBOL_TABLE_GENERATIONS) {
                 // If so, we'll reset from bare defaults
-                mSymbols = mRootSymbols;
+                mSymbols = mRootSymbols.makeChild();
 //System.err.println("DEBUG: !!!! XXXXX Symbol Table Flush: size: "+t.size()+"; version: "+t.version());
             } else {
                 mSymbols.mergeChild(t);
