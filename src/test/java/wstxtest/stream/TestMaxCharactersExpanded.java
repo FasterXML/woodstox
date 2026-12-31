@@ -1,10 +1,8 @@
 package wstxtest.stream;
 
-import java.io.Reader;
-import java.io.StringReader;
-
 import javax.xml.stream.*;
 
+import org.codehaus.stax.test.SimpleResolver;
 import org.junit.jupiter.api.Test;
 
 import com.ctc.wstx.api.WstxInputProperties;
@@ -57,40 +55,16 @@ public class TestMaxCharactersExpanded extends BaseStreamTest
         verifyFails(ENTITY_DTD + "<r>" + repeat("<e a='&a;'/>", 50) + "</r>");
     }
 
-    // Must fail while reading the subset, not after it
+    // Must fail while reading the subset: since it is not terminated, would get
+    // different exception if limit was only checked after it
     @Test
     public void testInternalSubset() throws Exception {
-        final String comment = "<!--" + repeat("y", 100) + "-->";
+        String xml = "<!DOCTYPE r [" + repeat("<!--" + repeat("y", 100) + "-->", 500);
         for (boolean supportDTD : new boolean[] { true, false }) {
             XMLInputFactory f = factory(null, LIMIT, false);
             f.setProperty(XMLInputFactory.SUPPORT_DTD, supportDTD);
-            // never-ending subset
-            Reader in = new Reader() {
-                private String curr = "<!DOCTYPE r [";
-                private int ptr = 0;
-                private long total = 0L;
-
-                @Override
-                public int read(char[] buf, int offset, int len) {
-                    if (ptr == curr.length()) {
-                        curr = comment;
-                        ptr = 0;
-                    }
-                    int count = Math.min(len, curr.length() - ptr);
-                    curr.getChars(ptr, ptr + count, buf, offset);
-                    ptr += count;
-                    total += count;
-                    if (total > 100 * LIMIT) {
-                        throw new IllegalStateException("Limit not enforced");
-                    }
-                    return count;
-                }
-
-                @Override
-                public void close() { }
-            };
             try {
-                streamThrough(f.createXMLStreamReader(in));
+                streamThrough(constructStreamReader(f, xml));
                 fail("Should have failed");
             } catch (XMLStreamException e) {
                 verifyException(e, "Maximum document characters limit");
@@ -126,7 +100,7 @@ public class TestMaxCharactersExpanded extends BaseStreamTest
     @Test
     public void testLocationAfterExpansion() throws Exception {
         String xml = "<!DOCTYPE r [<!ENTITY a 'xxxxx'>]><r>&a;&a;<e/></r>";
-        XMLStreamReader sr = factory(null, LIMIT, false).createXMLStreamReader(new StringReader(xml));
+        XMLStreamReader sr = constructStreamReader(factory(null, LIMIT, false), xml);
         while (sr.next() != XMLStreamConstants.START_ELEMENT || !"e".equals(sr.getLocalName())) { }
         assertEquals(xml.indexOf("<e/>"), sr.getLocation().getCharacterOffset());
         sr.close();
@@ -153,26 +127,19 @@ public class TestMaxCharactersExpanded extends BaseStreamTest
     private void parse(String xml, String extSubset, long limit, boolean coalesce)
         throws Exception
     {
-        streamThrough(factory(extSubset, limit, coalesce)
-                .createXMLStreamReader(new StringReader(xml)));
+        streamThrough(constructStreamReader(factory(extSubset, limit, coalesce), xml));
     }
 
-    private XMLInputFactory factory(final String extSubset, long limit, boolean coalesce)
+    private XMLInputFactory factory(String extSubset, long limit, boolean coalesce)
         throws Exception
     {
         XMLInputFactory f = getNewInputFactory();
         f.setProperty(WstxInputProperties.P_MAX_CHARACTERS, limit);
         // no lazy parsing, to get regular exceptions
-        f.setProperty(WstxInputProperties.P_LAZY_PARSING, false);
-        f.setProperty(XMLInputFactory.IS_COALESCING, coalesce);
+        setLazyParsing(f, false);
+        setCoalescing(f, coalesce);
         if (extSubset != null) {
-            f.setXMLResolver(new XMLResolver() {
-                @Override
-                public Object resolveEntity(String publicId, String systemId,
-                        String baseURI, String namespace) {
-                    return new StringReader(extSubset);
-                }
-            });
+            f.setXMLResolver(new SimpleResolver(extSubset));
         }
         return f;
     }
