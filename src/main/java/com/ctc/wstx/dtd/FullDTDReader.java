@@ -484,7 +484,7 @@ public class FullDTDReader
         throws XMLStreamException
     {
         FullDTDReader r = new FullDTDReader(src, cfg, intSubset, constructFully, xmlVersion);
-        return r.parseDTD();
+        return r.parseExternalSubset();
     }
 
     /**
@@ -502,9 +502,27 @@ public class FullDTDReader
         // Add, not assign: declaration (if any) of subset has already been counted
         r.mTotalCharsRead += srcData.getTotalCharsRead();
         try {
-            return r.parseDTD();
+            return r.parseExternalSubset();
         } finally {
             srcData.copyTotalCharsReadFrom(r);
+        }
+    }
+
+    /**
+     * Input sources are normally closed when their end is reached; but if parsing
+     * fails need to do that here, since no one else has access to them.
+     */
+    private DTDSubset parseExternalSubset() throws XMLStreamException
+    {
+        try {
+            return parseDTD();
+        } catch (XMLStreamException | RuntimeException e) {
+            try {
+                closeAllInput(false);
+            } catch (XMLStreamException e2) {
+                e.addSuppressed(e2);
+            }
+            throw e;
         }
     }
 

@@ -209,7 +209,8 @@ public final class WstxInputProperties
      *<p>
      * Limit is checked when more input is needed, so somewhat more content (up to
      * one input buffer, or replacement text of one entity) may be processed before
-     * exception is thrown.
+     * exception is thrown. Exception to this is XML (or text) declaration, which is
+     * counted but only after it has been completely read.
      *<p>
      * Default is {@link Long#MAX_VALUE}, that is, no limit.
      * @since 4.2

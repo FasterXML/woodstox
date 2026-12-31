@@ -1,8 +1,14 @@
 package wstxtest.stream;
 
+import java.io.ByteArrayInputStream;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+
 import javax.xml.stream.*;
 
 import org.codehaus.stax.test.SimpleResolver;
+import org.codehaus.stax2.validation.XMLValidationSchema;
+import org.codehaus.stax2.validation.XMLValidationSchemaFactory;
 import org.junit.jupiter.api.Test;
 
 import com.ctc.wstx.api.WstxInputProperties;
@@ -94,6 +100,56 @@ public class TestMaxCharactersExpanded extends BaseStreamTest
             dtd.append("<!ENTITY e").append(i).append(" '%p;'>\n");
         }
         verifyFails("<!DOCTYPE r SYSTEM 'x.dtd'><r/>", dtd.toString(), LIMIT, false);
+    }
+
+    // Input of external subset has to be closed on failure (limit or other), too
+    @Test
+    public void testExternalSubsetClosed() throws Exception {
+        final String dtd = repeat("<!--" + repeat("y", 100) + "-->", 500);
+        verifySubsetClosed(dtd, Long.MAX_VALUE, null);
+        verifySubsetClosed(dtd, LIMIT, "Maximum document characters limit");
+        verifySubsetClosed("<!BOGUS>" + dtd, Long.MAX_VALUE, "BOGUS");
+        // failure within parameter entity: has to close enclosing input too
+        verifySubsetClosed("<!ENTITY % p '<!BOGUS>'>%p;" + dtd, Long.MAX_VALUE, "BOGUS");
+    }
+
+    private void verifySubsetClosed(String dtd, long limit, String expError) throws Exception {
+        final boolean[] closed = new boolean[1];
+        XMLInputFactory f = factory(null, limit, false);
+        f.setXMLResolver((publicId, systemId, baseURI, ns) ->
+            new ByteArrayInputStream(dtd.getBytes(StandardCharsets.UTF_8)) {
+                @Override
+                public void close() {
+                    closed[0] = true;
+                }
+            });
+        try {
+            streamThrough(constructStreamReader(f, "<!DOCTYPE r SYSTEM 'x.dtd'><r/>"));
+            assertNull(expError);
+        } catch (XMLStreamException e) {
+            assertNotNull(expError);
+            verifyException(e, expError);
+        }
+        assertTrue(closed[0]);
+    }
+
+    @Test
+    public void testLimitViaSchemaFactory() throws Exception {
+        final String prop = WstxInputProperties.P_MAX_CHARACTERS;
+        final String dtd = repeat("<!--" + repeat("y", 100) + "-->", 500);
+        XMLValidationSchemaFactory f = XMLValidationSchemaFactory.newInstance(
+                XMLValidationSchema.SCHEMA_ID_DTD);
+        assertTrue(f.isPropertySupported(prop));
+        assertNotNull(f.createSchema(new StringReader(dtd)));
+
+        assertTrue(f.setProperty(prop, LIMIT));
+        try {
+            f.createSchema(new StringReader(dtd));
+        } catch (XMLStreamException e) {
+            verifyException(e, "Maximum document characters limit");
+            return;
+        }
+        fail("Should have failed");
     }
 
     // Location information must not be affected by the total

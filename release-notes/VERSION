@@ -63,6 +63,8 @@ Project: woodstox
  (contributed by @aizu-m)
 #386: `WstxInputProperties.P_MAX_CHARACTERS` now limits total number of characters read,
   including expanded entities and DTD subsets (which were not, or only partially, checked)
+  (also supported by `DTDSchemaFactory`; and close input of external DTD subset if
+   reading it fails)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)
 

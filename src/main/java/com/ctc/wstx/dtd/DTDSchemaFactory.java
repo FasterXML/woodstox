@@ -214,7 +214,8 @@ public class DTDSchemaFactory
         return WstxInputProperties.P_MAX_DTD_DFA_SIZE.equals(propName)
                 || WstxInputProperties.P_MAX_DTD_DEPTH.equals(propName)
                 || WstxInputProperties.P_MAX_ENTITY_VALUE_SIZE.equals(propName)
-                || WstxInputProperties.P_MAX_ATTRIBUTE_SIZE.equals(propName);
+                || WstxInputProperties.P_MAX_ATTRIBUTE_SIZE.equals(propName)
+                || WstxInputProperties.P_MAX_CHARACTERS.equals(propName);
     }
 
     private ReaderConfig createPrivateReaderConfig()
