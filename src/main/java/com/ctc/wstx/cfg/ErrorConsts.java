@@ -130,7 +130,7 @@ public class ErrorConsts
     public static String ERR_VLD_NON_MIXED = "Element <{0}> has non-mixed content specification; can not contain non-white space text, or any CDATA sections";
     public static String ERR_VLD_ANY = "Element <{0}> has ANY content specification; can not contain {1}";
     public static String ERR_VLD_UNKNOWN_ATTR = "Element <{0}> has no attribute \"{1}\"";
-    public static String ERR_VLD_WRONG_ROOT = "Unexpected root element <{0}>; expected <{0}> as per DOCTYPE declaration";
+    public static String ERR_VLD_WRONG_ROOT = "Unexpected root element <{0}>; expected <{1}> as per DOCTYPE declaration";
 
     // // // Output problems:
 
