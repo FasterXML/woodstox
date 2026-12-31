@@ -1616,6 +1616,11 @@ public class FullDTDReader
                 mConfig.getMaxEntityValueSize(), size);
     }
 
+    private void verifyAttrDefaultSize(int size) throws XMLStreamException
+    {
+        verifyLimit("Maximum attribute size", mConfig.getMaxAttributeSize(), size);
+    }
+
     /**
      * This method is similar to {@link #parseEntityValue} in some ways,
      * but has some notable differences, due to the way XML specs define
@@ -1730,8 +1735,7 @@ public class FullDTDReader
                         c = getNextChar(SUFFIX_IN_ENTITY_REF);
                         String id = parseEntityName(c);
                         // Expansion copies the entity value in, so check size before each one
-                        verifyLimit("Maximum attribute size", mConfig.getMaxAttributeSize(),
-                                tb.size() + outPtr);
+                        verifyAttrDefaultSize(tb.size() + outPtr);
                         try {
                             mCurrAttrDefault = defVal;
                             mExpandingPE = false;
@@ -1769,7 +1773,7 @@ public class FullDTDReader
         }
 
         tb.setCurrentLength(outPtr);
-        verifyLimit("Maximum attribute size", mConfig.getMaxAttributeSize(), tb.size());
+        verifyAttrDefaultSize(tb.size());
         defVal.setValue(tb.contentsAsString());
         mValueBuffer = tb;
     }

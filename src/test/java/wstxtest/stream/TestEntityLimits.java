@@ -170,11 +170,9 @@ public class TestEntityLimits
     private void verifyLimitFail(XMLInputFactory f, String XML, String msg)
         throws XMLStreamException
     {
-        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(XML));
+        XMLStreamReader sr = constructStreamReader(f, XML);
         try {
-            while (sr.hasNext()) {
-                sr.next();
-            }
+            streamAndSkip(sr);
             fail("Should have failed with limit: "+msg);
         } catch (XMLStreamException e) {
             verifyException(e, msg);
