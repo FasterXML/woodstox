@@ -1,6 +1,5 @@
 package wstxtest.vstream;
 
-import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,10 +12,7 @@ import org.codehaus.stax2.XMLStreamWriter2;
 import org.codehaus.stax2.validation.XMLValidationException;
 import org.codehaus.stax2.validation.XMLValidationProblem;
 import org.codehaus.stax2.validation.XMLValidationSchema;
-import org.codehaus.stax2.validation.XMLValidationSchemaFactory;
 import org.junit.jupiter.api.Test;
-
-import com.ctc.wstx.stax.WstxOutputFactory;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -73,10 +69,8 @@ public class DTDDefaultIdRefTest
     public void testUndefinedWithWriter() throws Exception
     {
         for (String def : UNDEFINED_REFS) {
-            XMLValidationSchema schema = XMLValidationSchemaFactory
-                    .newInstance(XMLValidationSchema.SCHEMA_ID_DTD)
-                    .createSchema(new StringReader(dtd(def)));
-            XMLStreamWriter2 sw = (XMLStreamWriter2) new WstxOutputFactory()
+            XMLValidationSchema schema = parseDTDSchema(dtd(def));
+            XMLStreamWriter2 sw = (XMLStreamWriter2) getNewOutputFactory()
                     .createXMLStreamWriter(new StringWriter());
             sw.validateAgainst(schema);
             sw.writeStartDocument();
@@ -131,9 +125,7 @@ public class DTDDefaultIdRefTest
         List<XMLValidationProblem> problems = new ArrayList<>();
         XMLStreamReader2 sr = constructStreamReader(f, xml);
         sr.setValidationProblemHandler(problems::add);
-        while (sr.hasNext()) {
-            sr.next();
-        }
+        streamThrough(sr);
         sr.close();
         return problems;
     }
