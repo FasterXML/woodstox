@@ -209,6 +209,12 @@ public class MinimalDTDReader
                          */
                         ;
                     } else if (c == '-') { // plain comment
+                        // Second hyphen must be consumed too, to not be taken
+                        // as part of the end marker
+                        c = dtdNextFromCurr();
+                        if (c != '-') {
+                            throwUnexpectedChar(c, SUFFIX_IN_DTD_INTERNAL+"; expected '-' for a comment");
+                        }
                         skipComment();
                     } else if (c >= 'A' && c <= 'Z') {
                         skipDeclaration(c);

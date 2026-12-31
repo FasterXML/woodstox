@@ -77,6 +77,12 @@ Project: woodstox
 #389: Report undefined ids referenced by default values of `IDREF`/`IDREFS` attributes
   in DTD validation (only explicit attribute values were checked)
   (also fix element names in "Unexpected root element" validation error message)
+- Fix skipping of DTD comments that are empty or start with a hyphen (`<!---->`,
+  `<!---x-->`) when `XMLInputFactory.SUPPORT_DTD` is disabled: were reported as invalid
+- Retain public id of the main document in `Location`s (including SAX `Locator`)
+- Fix `WstxSAXParser.getFeature()` for `namespace-prefixes`: return configured value
+  (also fix namespace declarations being counted as attributes if feature is
+   disabled for a reused parser)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.3 (from 4.3.1)
 

@@ -44,7 +44,8 @@ public class TestWstxSAXParser extends BaseWstxTest
     public void testModifiableFeatures() throws Exception
     {
         WstxSAXParser p = new WstxSAXParser();
-        for (String name : new String[] { "external-general-entities", "namespaces", "validation" }) {
+        for (String name : new String[] { "external-general-entities", "namespaces",
+                "namespace-prefixes", "validation" }) {
             for (boolean state : new boolean[] { true, false, true }) {
                 p.setFeature(FEATURE_BASE+name, state);
                 assertEquals(name, state, p.getFeature(FEATURE_BASE+name));
@@ -56,6 +57,20 @@ public class TestWstxSAXParser extends BaseWstxTest
         p.setFeature(FEATURE_BASE+"validation", false);
         assertFalse(p.isNamespaceAware());
         assertFalse(p.isValidating());
+    }
+
+    // "namespace-prefixes" is independent of "namespaces"; disabled by default
+    @Test
+    public void testNamespacePrefixesFeature() throws Exception
+    {
+        for (boolean ns : new boolean[] { true, false }) {
+            WstxSAXParser p = new WstxSAXParser();
+            p.setFeature(FEATURE_BASE+"namespaces", ns);
+            assertFalse(p.getFeature(FEATURE_BASE+"namespace-prefixes"));
+            p.setFeature(FEATURE_BASE+"namespace-prefixes", true);
+            assertTrue(p.getFeature(FEATURE_BASE+"namespace-prefixes"));
+            assertEquals(ns, p.getFeature(FEATURE_BASE+"namespaces"));
+        }
     }
 
     @Test
@@ -286,6 +301,25 @@ public class TestWstxSAXParser extends BaseWstxTest
         assertEquals(exp, decls);
     }
 
+    // Declarations must not be reported after disabling the feature for a reused parser
+    @Test
+    public void testNsPrefixesDisabledOnReuse() throws Exception
+    {
+        final List<Integer> counts = new ArrayList<>();
+        WstxSAXParser p = new WstxSAXParser();
+        p.setContentHandler(new DefaultHandler() {
+            @Override
+            public void startElement(String uri, String ln, String qn, Attributes a) {
+                counts.add(a.getLength());
+            }
+        });
+        for (boolean state : new boolean[] { true, false, true }) {
+            p.setFeature(FEATURE_BASE+"namespace-prefixes", state);
+            p.parse(source("<root xmlns='urn:def' attr='x'/>"));
+        }
+        assertEquals(Arrays.asList(2, 1, 2), counts);
+    }
+
     private void verifyNoAttribute(Attributes2 a, int index)
     {
         assertNull(a.getLocalName(index));
@@ -321,6 +355,7 @@ public class TestWstxSAXParser extends BaseWstxTest
             @Override
             public void startElement(String uri, String ln, String qn, Attributes a) {
                 locs.add(ln+"@"+loc.getLineNumber()+":"+loc.getColumnNumber());
+                assertEquals("pub-id", loc.getPublicId());
                 assertEquals("http://example.com/doc.xml", loc.getSystemId());
                 assertEquals("1.0", loc.getXMLVersion());
                 assertEquals("UTF-8", loc.getEncoding());
@@ -328,6 +363,7 @@ public class TestWstxSAXParser extends BaseWstxTest
         });
         InputSource src = new InputSource(new ByteArrayInputStream(
                 utf8Bytes("<?xml version='1.0' encoding='UTF-8'?>\n<root>\n  <leaf/></root>")));
+        src.setPublicId("pub-id");
         src.setSystemId("http://example.com/doc.xml");
         p.parse(src);
         assertEquals(Arrays.asList("root@2:1", "leaf@3:3"), locs);

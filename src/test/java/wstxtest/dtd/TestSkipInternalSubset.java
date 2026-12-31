@@ -40,6 +40,10 @@ public class TestSkipInternalSubset extends BaseWstxTest
     {
         verifySkipped("<!-- ]> <!ELEMENT ' \" -->");
         verifySkipped("<!-- a - b\n -\r\n - \r-->");
+        // Empty; and ones starting with a hyphen
+        verifySkipped("<!---->");
+        verifySkipped("<!---x-->");
+        verifySkipped("<!---\n]>-->");
     }
 
     @Test
@@ -63,6 +67,9 @@ public class TestSkipInternalSubset extends BaseWstxTest
     {
         verifyFailure("<!DOCTYPE root [ bogus ]><root/>", "expected a '<' to start a directive");
         verifyFailure("<!DOCTYPE root [<!-- a -- b -->]><root/>", "not allowed in comment");
+        // Hyphens of the start marker are not part of the end marker
+        verifyFailure("<!DOCTYPE root [<!--->]><root/>", "Unexpected E");
+        verifyFailure("<!DOCTYPE root [<!-x-->]><root/>", "expected '-' for a comment");
     }
 
     @Test
