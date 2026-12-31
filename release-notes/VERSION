@@ -88,6 +88,11 @@ Project: woodstox
   SAX features were set
   (also report `namespace-prefixes` as enabled if namespace support is disabled, same
    as `WstxSAXParser`)
+  (NOTE: setters change configuration of `WstxInputFactory` passed to constructor, if any,
+   same as `setFeature()`)
+  (NOTE: `WstxSAXParser` now reports validation errors using `ErrorHandler.error()` and
+   continues parsing, instead of failing on first one: to fail, throw exception from
+   `error()`. Without `ErrorHandler`, still fails on first error)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.3 (from 4.3.1)
 

@@ -65,6 +65,11 @@ public class WstxSAXParserFactory
     }
 
     /**
+     * Constructor for using an existing Stax input factory. Note that it is
+     * used as is, not copied: configuration changes made through this factory
+     * (both {@link #setFeature} and setters like {@link #setNamespaceAware})
+     * change configuration of the Stax factory passed as well.
+     *
      * @since 4.0.8
      */
     public WstxSAXParserFactory(WstxInputFactory f)

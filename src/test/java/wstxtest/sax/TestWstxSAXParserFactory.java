@@ -118,15 +118,14 @@ public class TestWstxSAXParserFactory extends BaseWstxTest
         assertEquals(state, p.isValidating());
 
         final String XML = "<!DOCTYPE root [<!ELEMENT root EMPTY>]><root><leaf/></root>";
-        try {
-            p.parse(source(XML), new DefaultHandler() {
-                @Override
-                public void error(SAXParseException e) throws SAXException { throw e; }
-            });
-            assertFalse("Should have failed validation", state);
-        } catch (SAXParseException e) {
-            assertTrue("Should not validate: "+e.getMessage(), state);
-            verifyException(e, "leaf");
+        final List<SAXParseException> errors = new ArrayList<>();
+        p.parse(source(XML), new DefaultHandler() {
+            @Override
+            public void error(SAXParseException e) { errors.add(e); }
+        });
+        assertEquals(state, !errors.isEmpty());
+        if (state) {
+            verifyException(errors.get(0), "leaf");
         }
     }
 
