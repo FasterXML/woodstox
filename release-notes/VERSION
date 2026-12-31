@@ -93,6 +93,10 @@ Project: woodstox
   (NOTE: `WstxSAXParser` now reports validation errors using `ErrorHandler.error()` and
    continues parsing, instead of failing on first one: to fail, throw exception from
    `error()`. Without `ErrorHandler`, still fails on first error)
+  (also fix handling of validation errors in DTD when processing continues, with
+   `XMLReporter` or SAX `ErrorHandler`: do not cache external subset with errors, as
+   they were only reported once; and fix `NullPointerException` for invalid default
+   values of `ENTITIES`, `IDREFS` and `NOTATION` attributes)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.3 (from 4.3.1)
 
