@@ -52,6 +52,9 @@ Project: woodstox
 #382: Excessive memory use when compiling DTD content models with nested '+' groups
   for validation [GHSA-2gw5-q44w-7r43]
  (reported, fix suggested by F1Security Team HLML (@HLMLSAMDO))
+#384: Size of DFA built for DTD content models is unbounded (limit by new
+  `WstxInputProperties.P_MAX_DTD_DFA_SIZE`)
+ (contributed by @aizu-m)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.2 (from 4.3.1)
 
