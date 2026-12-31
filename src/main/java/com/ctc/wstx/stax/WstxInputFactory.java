@@ -571,11 +571,8 @@ public class WstxInputFactory
             throw new WstxIOException(ie);
         }
 
-        /* null -> no public id available
-         * false -> don't close the reader when scope is closed.
-         */
         BranchingReaderSource input = InputSourceFactory.constructDocumentSource
-            (cfg, bs, null, systemId, r, autoCloseInput);
+            (cfg, bs, bs.getPublicId(), systemId, r, autoCloseInput);
 
         return ValidatingStreamReader.createValidatingStreamReader(input, this, cfg, bs, forER);
     }
