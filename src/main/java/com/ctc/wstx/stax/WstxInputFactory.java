@@ -116,28 +116,18 @@ public class WstxInputFactory
      */
 
     /**
-     * 'Root' symbol table, used for creating actual symbol table instances,
-     * but never as is.
-     */
-    final static SymbolTable mRootSymbols = DefaultXmlSymbolTable.getInstance();
-    static {
-        /* By default, let's enable intern()ing of names (element, attribute,
-         * prefixes) added to symbol table. This is likely to make some
-         * access (attr by QName) and comparison of element/attr names
-         * more efficient. Although it will add some overhead on adding
-         * new symbols to symbol table that should be rather negligible.
-         *
-         * Also note that always doing intern()ing allows for more efficient
-         * access during DTD validation.
-         */
-        mRootSymbols.setInternStrings(true);
-    }
-
-    /**
      * Actual current 'parent' symbol table; concrete instances will be
-     * created from this instance using <code>makeChild</code> method
+     * created from this instance using <code>makeChild</code> method.
+     *<p>
+     * Specific to this factory, not shared with others. Volatile since
+     * {@link #updateSymbolTable} may replace it while other threads are
+     * creating readers.
+     *<p>
+     * Names added are always intern()ed (as set by {@link DefaultXmlSymbolTable}):
+     * makes comparison of element/attribute names more efficient, including
+     * access during DTD validation.
      */
-    private SymbolTable mSymbols = mRootSymbols;
+    private volatile SymbolTable mSymbols = DefaultXmlSymbolTable.getInstance();
 
     /*
     ///////////////////////////////////////////////////////////////////////
@@ -151,7 +141,8 @@ public class WstxInputFactory
 
     /**
      * Method that can be used to ensure that specified symbol is
-     * contained in the shared symbol table. This may occasionally
+     * contained in the symbol table of this factory (although it may get
+     * dropped if table grows too big and is reset). This may occasionally
      * be useful in pre-populating symbols; although it is unlikely
      * to be commonly useful.
      * 
@@ -213,7 +204,7 @@ public class WstxInputFactory
             if (t.size() > MAX_SYMBOL_TABLE_SIZE || 
                 t.version() > MAX_SYMBOL_TABLE_GENERATIONS) {
                 // If so, we'll reset from bare defaults
-                mSymbols = mRootSymbols;
+                mSymbols = DefaultXmlSymbolTable.getInstance();
 //System.err.println("DEBUG: !!!! XXXXX Symbol Table Flush: size: "+t.size()+"; version: "+t.version());
             } else {
                 mSymbols.mergeChild(t);
@@ -580,11 +571,8 @@ public class WstxInputFactory
             throw new WstxIOException(ie);
         }
 
-        /* null -> no public id available
-         * false -> don't close the reader when scope is closed.
-         */
         BranchingReaderSource input = InputSourceFactory.constructDocumentSource
-            (cfg, bs, null, systemId, r, autoCloseInput);
+            (cfg, bs, bs.getPublicId(), systemId, r, autoCloseInput);
 
         return ValidatingStreamReader.createValidatingStreamReader(input, this, cfg, bs, forER);
     }

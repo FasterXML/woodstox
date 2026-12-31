@@ -454,7 +454,8 @@ public class WstxSAXParser
         } else if (stdFeat == SAXFeature.NAMESPACES) {
             return mConfig.willSupportNamespaces();
         } else if (stdFeat == SAXFeature.NAMESPACE_PREFIXES) {
-            return !mConfig.willSupportNamespaces();
+            // Without namespace support, declarations are always reported
+            return mFeatNsPrefixes || !mConfig.willSupportNamespaces();
         } else if (stdFeat == SAXFeature.RESOLVE_DTD_URIS) {
             // !!! TODO:
             return false;
@@ -836,6 +837,8 @@ public class WstxSAXParser
              */
             //mNsCount = mAttrCollector.getNsCount();
             mNsCount = mElemStack.getCurrentNsCount();
+        } else { // parser may be reused after disabling the feature
+            mNsCount = 0;
         }
         mScanner.fireSaxStartElement(mContentHandler, this);
     }

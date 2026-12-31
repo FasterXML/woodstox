@@ -204,6 +204,7 @@ public class DTDValidator
         throws XMLStreamException
     {
         DTDAttribute attr = findAttrDef(prefix, localName);
+        addAttrSpec(attr);
         if (attr == null) {
             // Only report error if not already recovering from an error:
             if (mCurrElem != null) {
@@ -214,11 +215,6 @@ public class DTDValidator
             //   throw an exception); nothing more to do, let's leave
             return value;
         }
-        int index = mAttrCount++;
-        if (index >= mAttrSpecs.length) {
-            mAttrSpecs = (DTDAttribute[]) DataUtil.growArrayBy50Pct(mAttrSpecs);
-        }
-        mAttrSpecs[index] = attr;
         if (mCurrSpecialAttrs != null) { // Need to mark that we got it
             int specIndex = attr.getSpecialIndex();
             if (specIndex >= 0) {
@@ -243,6 +239,7 @@ public class DTDValidator
         throws XMLStreamException
     {
         DTDAttribute attr = findAttrDef(prefix, localName);
+        addAttrSpec(attr);
         if (attr == null) {
             // Only report error if not already covering from an error:
             if (mCurrElem != null) {
@@ -253,11 +250,6 @@ public class DTDValidator
             // throw an exception); nothing more to do, let's leave
             return new String(valueChars, valueStart, valueEnd-valueStart);
         }
-        int index = mAttrCount++;
-        if (index >= mAttrSpecs.length) {
-            mAttrSpecs = (DTDAttribute[]) DataUtil.growArrayBy50Pct(mAttrSpecs);
-        }
-        mAttrSpecs[index] = attr;
         if (mCurrSpecialAttrs != null) { // Need to mark that we got it
             int specIndex = attr.getSpecialIndex();
             if (specIndex >= 0) {

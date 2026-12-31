@@ -2227,9 +2227,8 @@ currAttrSize, maxAttrSize, outPtr, outBuf.length));
         if (mRootLName != null) {
             if (hasConfigFlags(CFG_VALIDATE_AGAINST_DTD)) {
                 if (!mElementStack.matches(mRootPrefix, mRootLName)) {
-                    String actual = (mRootPrefix == null) ? mRootLName
-                        : (mRootPrefix + ":" + mRootLName);
-                    reportValidationProblem(ErrorConsts.ERR_VLD_WRONG_ROOT, actual, mRootLName);
+                    reportValidationProblem(ErrorConsts.ERR_VLD_WRONG_ROOT,
+                            mElementStack.getTopElementDesc(), getDTDRootName());
                 }
             }
         }

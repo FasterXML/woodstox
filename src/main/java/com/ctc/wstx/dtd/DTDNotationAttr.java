@@ -95,6 +95,7 @@ public final class DTDNotationAttr
         if (shared == null) {
             reportValidationProblem(rep, "Invalid default value '"+def+"': has to be one of ("
                                     +mEnumValues+")");
+            return;
         }
 
         // Ok, cool it's ok...

@@ -105,8 +105,10 @@ public final class DTDEntitiesAttr
             }
 
             EntityDecl ent = findEntityDecl(v, cbuf, start, (i - start));
-            // only returns if entity was found...
-            
+            if (ent == null) { // undefined, but problem handler did not throw exception
+                return null;
+            }
+
             // Can skip the trailing space char (if there was one)
             start = i+1;
 

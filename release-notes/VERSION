@@ -9,6 +9,11 @@ Project: woodstox
 #282: Remove deprecated, never-supported property `WstxInputProperties.P_VALIDATE_TEXT_CHARS`
 #313: Improve performance of `BasicStreamReader.readTextSecondary()` by using bulk-copy
  (contributed by @winfriedgerlach)
+#329: All `WstxInputFactory` instances stop retaining new symbols once shared
+  `SymbolTable` reaches its limits
+  (each factory now has its own symbol table: reuse factories for best performance,
+   as names are no longer retained across factory instances)
+ (reported by @winfriedgerlach)
 #339: add fast path to BasicStreamReader.readEndElem()
  (contributed by @winfriedgerlach)
 #344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
@@ -68,8 +73,23 @@ Project: woodstox
   including expanded entities and DTD subsets (which were not, or only partially, checked)
   (also supported by `DTDSchemaFactory`; and close input of external DTD subset if
    reading it fails)
+#388: Fix `NullPointerException` in DTD validation for `ENTITY`/`ENTITIES` attributes
+  that refer to undefined entities
+  (also fix incorrect attribute type, id and notation index information with
+   undeclared or missing attributes)
+#389: Report undefined ids referenced by default values of `IDREF`/`IDREFS` attributes
+  in DTD validation (only explicit attribute values were checked)
+  (also fix element names in "Unexpected root element" validation error message)
+#391: Fix skipping of DTD comments that are empty or start with a hyphen (`<!---->`,
+  `<!---x-->`) when `XMLInputFactory.SUPPORT_DTD` is disabled: were reported as invalid
+  (also retain public id of the main document in `Location`s, including SAX `Locator`;
+   return configured value of `namespace-prefixes` from `WstxSAXParser.getFeature()`;
+   and do not count namespace declarations as attributes if that feature is disabled
+   for a reused parser)
+#392: Make `WstxSAXParserFactory` honor `setNamespaceAware()`: was ignored, so parsers
+  were always namespace-aware unless matching SAX feature was set
 - Update to `oss-parent` v80 for latest Maven plug-in versions
-- Update to `stax2-api` 4.3.2 (from 4.3.1)
+- Update to `stax2-api` 4.3.3 (from 4.3.1)
 
 7.3.0 (28-Sep-2026)
 

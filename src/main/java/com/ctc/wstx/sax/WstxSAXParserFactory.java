@@ -39,6 +39,9 @@ import com.ctc.wstx.stax.WstxInputFactory;
  * same value for both. In particular, enabling one will re-enable the other
  * if it had been disabled, so callers that want external entities disabled
  * should not set either feature to {@code true} afterwards.
+ *<p>
+ * NOTE: {@link #setValidating} has no effect on parsers created: DTD validation
+ * can only be enabled with SAX feature {@code validation}.
  */
 public class WstxSAXParserFactory
     extends SAXParserFactory
@@ -65,15 +68,30 @@ public class WstxSAXParserFactory
     }
 
     /**
+     * Constructor for using an existing Stax input factory. Note that it is
+     * used as is, not copied: configuration changes made through this factory
+     * (both {@link #setFeature} and {@link #setNamespaceAware})
+     * change configuration of the Stax factory passed as well.
+     *
      * @since 4.0.8
      */
     public WstxSAXParserFactory(WstxInputFactory f)
     {
+        // Note: namespace-awareness is as configured for the factory (enabled by
+        // default), and not disabled by default as defined by JAXP
         mStaxFactory = f;
-        /* defaults should be fine... except that for some weird
-         * reason, by default namespace support is defined to be off
-         */
-        setNamespaceAware(true);
+    }
+
+    // // // Standard JAXP settings: same as matching SAX feature
+
+    @Override
+    public boolean isNamespaceAware() {
+        return mStaxFactory.getConfig().willSupportNamespaces();
+    }
+
+    @Override
+    public void setNamespaceAware(boolean state) {
+        mStaxFactory.getConfig().doSupportNamespaces(state);
     }
 
     @Override
@@ -95,7 +113,8 @@ public class WstxSAXParserFactory
         } else if (stdFeat == SAXFeature.NAMESPACES) {
             return mStaxFactory.getConfig().willSupportNamespaces();
         } else if (stdFeat == SAXFeature.NAMESPACE_PREFIXES) {
-            return mFeatNsPrefixes;
+            // Without namespace support, declarations are always reported
+            return mFeatNsPrefixes || !mStaxFactory.getConfig().willSupportNamespaces();
         } else if (stdFeat == SAXFeature.RESOLVE_DTD_URIS) {
             // !!! TODO:
             return false;

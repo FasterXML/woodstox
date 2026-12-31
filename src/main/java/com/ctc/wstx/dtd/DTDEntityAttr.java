@@ -87,7 +87,9 @@ public final class DTDEntityAttr
         }
 
         EntityDecl ent = findEntityDecl(v, cbuf, start, (end - start + 1));
-        // only returns if it succeeded...
+        if (ent == null) { // undefined, but problem handler did not throw exception
+            return null;
+        }
 
         return normalize ? ent.getName() : null;
     }

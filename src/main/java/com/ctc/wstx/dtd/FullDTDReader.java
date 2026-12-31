@@ -172,6 +172,13 @@ public class FullDTDReader
     boolean mUsesPredefdEntities = false;
 
     /**
+     * Flag set if any validation errors have been reported for this subset
+     * (without ending processing): if so, it can not be cached, as errors
+     * would not be reported when using the cached instance.
+     */
+    boolean mHasValidationErrors = false;
+
+    /**
      * Total cost of DFAs constructed so far for the content models of
      * this subset; checked against
      * {@link com.ctc.wstx.api.WstxInputProperties#P_MAX_DTD_DFA_SIZE}.
@@ -637,7 +644,7 @@ public class FullDTDReader
                 return decl;
             }
         }
-        return mGeneralEntities.get(entName);
+        return (mGeneralEntities == null) ? null : mGeneralEntities.get(entName);
     }
 
     /*
@@ -752,14 +759,15 @@ public class FullDTDReader
         if (mIsExternal) {
             /* External subsets are cachable if they did not refer to any
              * PEs or GEs defined in internal subset passed in (if any),
-             * nor to any notations.
+             * nor to any notations; and had no validation errors.
              * We don't care about PEs it defined itself, but need to pass
              * in Set of PEs it refers to, to check if cached copy can be
              * used with different int. subsets.
              * We need not worry about notations referred, since they are
              * not allowed to be re-defined.
              */
-            boolean cachable = !mUsesPredefdEntities && !mUsesPredefdNotations;
+            boolean cachable = !mUsesPredefdEntities && !mUsesPredefdNotations
+                && !mHasValidationErrors;
             ss = DTDSubsetImpl.constructInstance(cachable,
                                                  mGeneralEntities, mRefdGEs,
                                                  null, mRefdPEs,
@@ -2093,6 +2101,16 @@ public class FullDTDReader
     // Internal methods, validation, exceptions
     ///////////////////////////////////////////////////////////
      */
+
+    @Override
+    public void reportValidationProblem(XMLValidationProblem prob)
+        throws XMLStreamException
+    {
+        if (prob.getSeverity() >= XMLValidationProblem.SEVERITY_ERROR) {
+            mHasValidationErrors = true;
+        }
+        super.reportValidationProblem(prob);
+    }
 
     private void _reportUndefinedNotationRefs()
         throws XMLStreamException

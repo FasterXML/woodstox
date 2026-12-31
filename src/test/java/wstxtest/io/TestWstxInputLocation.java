@@ -1,5 +1,10 @@
 package wstxtest.io;
 
+import java.io.StringReader;
+
+import javax.xml.stream.XMLStreamReader;
+import javax.xml.transform.stream.StreamSource;
+
 import com.ctc.wstx.io.WstxInputLocation;
 import org.junit.jupiter.api.Test;
 
@@ -154,5 +159,18 @@ public class TestWstxInputLocation extends wstxtest.BaseWstxTest
         WstxInputLocation parent = new WstxInputLocation(null, "p1", "sys1", 0L, 1, 1);
         WstxInputLocation child = new WstxInputLocation(parent, "p2", "sys2", 10L, 2, 3);
         assertSame(parent, child.getContext());
+    }
+
+    // [woodstox-core#391]: public id of the main document was not retained
+    @Test
+    public void testPublicIdOfDocument() throws Exception
+    {
+        StreamSource src = new StreamSource(new StringReader("<root/>"), "http://example.com/doc.xml");
+        src.setPublicId("pub-id");
+        XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(src);
+        sr.next();
+        assertEquals("pub-id", sr.getLocation().getPublicId());
+        assertEquals("http://example.com/doc.xml", sr.getLocation().getSystemId());
+        sr.close();
     }
 }
