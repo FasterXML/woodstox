@@ -6,7 +6,9 @@ import javax.xml.stream.*;
 import javax.xml.stream.events.XMLEvent;
 
 import org.codehaus.stax2.XMLEventReader2;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import com.ctc.wstx.api.WstxInputProperties;
 
@@ -58,7 +60,7 @@ public class TestEventReaderPeek extends BaseWstxTest
             er.nextEvent();
             er.nextEvent();
             // Without peeking, delegated to the stream reader; different message
-            verifyElementTextFails(er, peek,
+            verifyFailure(er, peek, er::getElementText,
                     peek ? "Expected a text token" : "can not contain child");
 
             // Must be called right after START_ELEMENT
@@ -66,21 +68,7 @@ public class TestEventReaderPeek extends BaseWstxTest
             er.nextEvent();
             er.nextEvent();
             assertTrue(er.nextEvent().isCharacters());
-            verifyElementTextFails(er, peek, "START_ELEMENT");
-        }
-    }
-
-    private void verifyElementTextFails(XMLEventReader2 er, boolean peek, String msg)
-        throws Exception
-    {
-        if (peek) {
-            er.peek();
-        }
-        try {
-            er.getElementText();
-            fail("Should not pass");
-        } catch (XMLStreamException e) {
-            verifyException(e, msg);
+            verifyFailure(er, peek, er::getElementText, "START_ELEMENT");
         }
     }
 
@@ -132,27 +120,13 @@ public class TestEventReaderPeek extends BaseWstxTest
             for (String content : new String[] { "abc", "<![CDATA[abc]]>" }) {
                 XMLEventReader2 er = reader("<root>"+content+"</root>");
                 er.nextTag();
-                verifyNextTagFails(er, peek, "Only all-whitespace");
+                verifyFailure(er, peek, er::nextTag, "Only all-whitespace");
             }
 
             // DTD not skippable
             XMLEventReader2 er = reader("<!DOCTYPE root><root/>");
             assertTrue(er.nextEvent().isStartDocument());
-            verifyNextTagFails(er, peek, "instead of START_ELEMENT");
-        }
-    }
-
-    private void verifyNextTagFails(XMLEventReader2 er, boolean peek, String msg)
-        throws Exception
-    {
-        if (peek) {
-            er.peek();
-        }
-        try {
-            er.nextTag();
-            fail("Should not pass");
-        } catch (XMLStreamException e) {
-            verifyException(e, msg);
+            verifyFailure(er, peek, er::nextTag, "instead of START_ELEMENT");
         }
     }
 
@@ -224,6 +198,15 @@ public class TestEventReaderPeek extends BaseWstxTest
         assertFalse(er.isPropertySupported("no-such-property"));
         assertTrue(er.setProperty(WstxInputProperties.P_MIN_TEXT_SEGMENT, 17));
         assertEquals(17, er.getProperty(WstxInputProperties.P_MIN_TEXT_SEGMENT));
+    }
+
+    private void verifyFailure(XMLEventReader2 er, boolean peek, Executable call, String msg)
+        throws Exception
+    {
+        if (peek) {
+            er.peek();
+        }
+        verifyException(Assertions.assertThrows(XMLStreamException.class, call), msg);
     }
 
     private XMLEventReader2 reader(String xml) throws XMLStreamException

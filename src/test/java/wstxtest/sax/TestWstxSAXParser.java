@@ -80,7 +80,6 @@ public class TestWstxSAXParser extends BaseWstxTest
     private void verifyNamespacePrefixes(boolean ns, Boolean prefixes, boolean exp) throws Exception
     {
         final String desc = "namespaces="+ns+", namespace-prefixes="+prefixes;
-        final List<Integer> counts = new ArrayList<>();
         WstxSAXParser p = new WstxSAXParser();
         p.setFeature(FEATURE_BASE+"namespaces", ns);
         if (prefixes != null) {
@@ -90,6 +89,14 @@ public class TestWstxSAXParser extends BaseWstxTest
         assertEquals(desc, exp, p.getFeature(FEATURE_BASE+"namespace-prefixes"));
 
         // and value must match what is actually reported
+        assertEquals(desc, Collections.singletonList(exp ? 2 : 1), attributeCounts(p));
+    }
+
+    // Parses document with one attribute, one namespace declaration; returns
+    // number of attributes reported for each start element
+    private List<Integer> attributeCounts(WstxSAXParser p) throws Exception
+    {
+        final List<Integer> counts = new ArrayList<>();
         p.setContentHandler(new DefaultHandler() {
             @Override
             public void startElement(String uri, String ln, String qn, Attributes a) {
@@ -97,7 +104,7 @@ public class TestWstxSAXParser extends BaseWstxTest
             }
         });
         p.parse(source("<root xmlns='urn:def' attr='x'/>"));
-        assertEquals(desc, Collections.singletonList(exp ? 2 : 1), counts);
+        return counts;
     }
 
     @Test
@@ -308,19 +315,11 @@ public class TestWstxSAXParser extends BaseWstxTest
     @Test
     public void testNsPrefixesDisabledOnReuse() throws Exception
     {
-        final List<Integer> counts = new ArrayList<>();
         WstxSAXParser p = new WstxSAXParser();
-        p.setContentHandler(new DefaultHandler() {
-            @Override
-            public void startElement(String uri, String ln, String qn, Attributes a) {
-                counts.add(a.getLength());
-            }
-        });
         for (boolean state : new boolean[] { true, false, true }) {
             p.setFeature(FEATURE_BASE+"namespace-prefixes", state);
-            p.parse(source("<root xmlns='urn:def' attr='x'/>"));
+            assertEquals(Collections.singletonList(state ? 2 : 1), attributeCounts(p));
         }
-        assertEquals(Arrays.asList(2, 1, 2), counts);
     }
 
     private void verifyNoAttribute(Attributes2 a, int index)
