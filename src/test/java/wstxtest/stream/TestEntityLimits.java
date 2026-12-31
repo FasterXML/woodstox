@@ -170,6 +170,40 @@ public class TestEntityLimits
         verifyLimitFail(getExtDtdFactory(180L), XML, "Maximum entity expansion length");
     }
 
+    // Text declaration of external entities is read separately from other content,
+    // but must be counted as well, every time entity is expanded
+    @Test
+    public void testMaxEntityExpansionLengthTextDeclaration() throws XMLStreamException
+    {
+        final String decl = "<?xml version='1.0'"+repeat(" ", 1000)+" encoding='UTF-8'?>";
+
+        // General entity, in content
+        String ext = decl + "abc";
+        String decls = "<!DOCTYPE root [<!ENTITY e SYSTEM 'ext'>]>";
+        verifyTextDeclarationLimit(ext, decls+"<root>&e;</root>", ext.length());
+        verifyTextDeclarationLimit(ext, decls+"<root>&e;&e;&e;</root>", 3 * ext.length());
+
+        // Parameter entity, in DTD
+        ext = decl + "<!ELEMENT root ANY>";
+        verifyTextDeclarationLimit(ext,
+                "<!DOCTYPE root [<!ENTITY % e SYSTEM 'ext'> %e;]><root />", ext.length());
+    }
+
+    private void verifyTextDeclarationLimit(String ext, String xml, int expLength)
+        throws XMLStreamException
+    {
+        XMLInputFactory f = getNewInputFactory();
+        f.setProperty(XMLInputFactory.RESOLVER, new SimpleResolver(ext));
+        f.setProperty(WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH, (long) expLength);
+        streamThrough(f.createXMLStreamReader(new StringReader(xml)));
+
+        f.setProperty(WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH, expLength - 1L);
+        verifyLimitFail(f, xml, "Maximum entity expansion length");
+        // also when the declaration alone exceeds the limit
+        f.setProperty(WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH, 500L);
+        verifyLimitFail(f, xml, "Maximum entity expansion length");
+    }
+
     private void verifyExpandedLength(XMLInputFactory f, String xml, int expLength)
         throws XMLStreamException
     {

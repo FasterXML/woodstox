@@ -956,7 +956,10 @@ public abstract class StreamScanner
         int entityDepth = mInput.getEntityDepth() + 1;
         verifyLimit("Maximum entity expansion depth", mConfig.getMaxEntityDepth(), entityDepth);
         mInput = newInput;
+        final long prevCharsRead = mTotalCharsRead;
         mInput.initInputLocation(this, mCurrDepth, entityDepth);
+        // Text declaration (if any) has already been read by bootstrapper
+        verifyEntityExpansionLength(mTotalCharsRead - prevCharsRead);
 
         /* 21-Feb-2006, TSa: Linefeeds are NOT normalized when expanding
          *   internal entities (XML, 2.11)

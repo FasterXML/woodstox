@@ -250,9 +250,13 @@ public final class WstxInputProperties
      *<p>
      * Unlike {@link #P_MAX_CHARACTERS}, which limits all characters read (main
      * document and DTD subsets as well as expanded entities) and is unlimited by
-     * default, this limit only counts replacement text of entities: it can
-     * therefore guard against excessive expansion without limiting size of
-     * documents. The two are checked independently.
+     * default, this limit only counts replacement text of entities, not
+     * content of the main document itself. The two are checked independently.
+     *<p>
+     * Note that content of external entities is counted too, even if entity is only
+     * expanded once: limit needs to be increased to include external entities
+     * larger than the default. Text declaration of an external entity is included,
+     * but only checked after it has been completely read.
      *<p>
      * Default value is 50,000,000 characters (same as the JDK
      * {@code jdk.xml.totalEntitySizeLimit} default).
