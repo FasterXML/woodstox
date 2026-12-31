@@ -223,6 +223,19 @@ public abstract class DTDValidatorBase
         return null;
     }
 
+    /**
+     * Method for recording definition of the next attribute of the current
+     * element. Has to be called for all attributes, with {@code null} for
+     * undeclared ones, to keep indexes in sync with those of the caller.
+     */
+    protected final void addAttrSpec(DTDAttribute attr)
+    {
+        if (mAttrCount >= mAttrSpecs.length) {
+            mAttrSpecs = (DTDAttribute[]) DataUtil.growArrayBy50Pct(mAttrSpecs);
+        }
+        mAttrSpecs[mAttrCount++] = attr;
+    }
+
     /*
     ///////////////////////////////////////
     // Life-cycle
@@ -240,7 +253,9 @@ public abstract class DTDValidatorBase
         } else {
             mElemSpecs = elemSpecs;
         }
-        mGeneralEntities = genEntities;
+        // [woodstox-core#388]: null if DTD declares no general entities
+        mGeneralEntities = (genEntities == null)
+            ? Collections.<String,EntityDecl>emptyMap() : genEntities;
         // By default, let's assume attrs are to be normalized (fully xml compliant)
         mNormAttrs = true;
         mElems = new DTDElement[DEFAULT_STACK_SIZE];
@@ -374,7 +389,8 @@ public abstract class DTDValidatorBase
                 DTDAttribute idAttr = mCurrElem.getIdAttribute();
                 if (idAttr != null) {
                     DTDAttribute[] attrs = mAttrSpecs;
-                    for (int i = 0, len = attrs.length; i < len; ++i) {
+                    // Only current ones: rest may be left from earlier elements
+                    for (int i = 0, len = mAttrCount; i < len; ++i) {
                         if (attrs[i] == idAttr) {
                             ix = i;
                             break;
@@ -404,7 +420,9 @@ public abstract class DTDValidatorBase
          * it's really needed...
          */
         for (int i = 0, len = mAttrCount; i < len; ++i) {
-            if (mAttrSpecs[i].typeIsNotation()) {
+            // null for undeclared attributes
+            DTDAttribute attr = mAttrSpecs[i];
+            if (attr != null && attr.typeIsNotation()) {
                 return i;
             }
         }

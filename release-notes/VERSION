@@ -65,6 +65,10 @@ Project: woodstox
   including expanded entities and DTD subsets (which were not, or only partially, checked)
   (also supported by `DTDSchemaFactory`; and close input of external DTD subset if
    reading it fails)
+#388: Fix `NullPointerException` in DTD validation for `ENTITY`/`ENTITIES` attributes
+  that refer to undefined entities
+  (also fix incorrect attribute type, id and notation index information with
+   undeclared or missing attributes)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.3 (from 4.3.1)
 

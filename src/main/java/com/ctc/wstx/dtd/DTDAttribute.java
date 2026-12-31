@@ -443,6 +443,10 @@ public abstract class DTDAttribute
         return res.find(cbuf, start, end);
     }
 
+    /**
+     * @return Declaration of the entity, if there is one; {@code null} if not
+     *   (and problem was reported without an exception being thrown)
+     */
     protected EntityDecl findEntityDecl(DTDValidatorBase v,
                                         char[] ch, int start, int len /*, int hash*/)
         throws XMLStreamException
