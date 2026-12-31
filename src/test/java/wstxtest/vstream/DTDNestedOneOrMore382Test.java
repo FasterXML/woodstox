@@ -111,13 +111,4 @@ public class DTDNestedOneOrMore382Test
             sr.close();
         }
     }
-
-    private static String repeat(String str, int count)
-    {
-        StringBuilder sb = new StringBuilder();
-        while (--count >= 0) {
-            sb.append(str);
-        }
-        return sb.toString();
-    }
 }

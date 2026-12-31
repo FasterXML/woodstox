@@ -45,7 +45,7 @@ public class TestW3CSchemaCoalescedText
         +"</xs:schema>";
 
     // Long enough to cross the first input buffer load
-    final static String ZEROS = repeat('0', 4000);
+    final static String ZEROS = repeat("0", 4000);
 
     @Test
     public void testGetElementTextWithCData() throws Exception
@@ -59,7 +59,7 @@ public class TestW3CSchemaCoalescedText
     public void testGetElementTextWithLongText() throws Exception
     {
         XMLValidationSchema schema = parseW3CSchema(SCHEMA_DIGITS);
-        String digits = repeat('1', 1000);
+        String digits = repeat("1", 1000);
         assertEquals(digits, getElementText(schema, "<v>"+digits+"</v>"));
         verifyInvalid(schema, "<v>"+digits+"abc</v>", "regular expression", XMLStreamReader2::getElementText);
     }
@@ -172,14 +172,5 @@ public class TestW3CSchemaCoalescedText
             verifyException(vex, failPhrase);
         }
         sr.close();
-    }
-
-    private static String repeat(char c, int count)
-    {
-        StringBuilder sb = new StringBuilder(count);
-        for (int i = 0; i < count; ++i) {
-            sb.append(c);
-        }
-        return sb.toString();
     }
 }

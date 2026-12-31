@@ -171,6 +171,13 @@ public class FullDTDReader
      */
     boolean mUsesPredefdEntities = false;
 
+    /**
+     * Total cost of DFAs constructed so far for the content models of
+     * this subset; checked against
+     * {@link com.ctc.wstx.api.WstxInputProperties#P_MAX_DTD_DFA_SIZE}.
+     */
+    int mDfaCost = 0;
+
     /*
     ///////////////////////////////////////////////////////////
     // Notation settings
@@ -501,7 +508,25 @@ public class FullDTDReader
                                                   boolean inclPEs)
         throws IOException, XMLStreamException
     {
-        ReaderConfig cfg = ReaderConfig.createFullDefaults();
+        return flattenExternalSubset(src, flattenWriter, ReaderConfig.createFullDefaults(),
+                inclComments, inclConditionals, inclPEs);
+    }
+
+    /**
+     * Variant that takes configuration to use for reading the external subset:
+     * needed, for example, to change limits like
+     * {@link com.ctc.wstx.api.WstxInputProperties#P_MAX_DTD_DFA_SIZE}.
+     *
+     * @param cfg Configuration to use; not modified
+     *
+     * @since 7.4
+     */
+    public static DTDSubset flattenExternalSubset(WstxInputSource src, Writer flattenWriter,
+                                                  ReaderConfig cfg,
+                                                  boolean inclComments, boolean inclConditionals,
+                                                  boolean inclPEs)
+        throws IOException, XMLStreamException
+    {
         // Need to create a non-shared copy to populate symbol table field
         cfg = cfg.createNonShared(new SymbolTable());
 
@@ -2323,10 +2348,7 @@ public class FullDTDReader
             } else {
                 --mInputPtr; // let's push it back...
                 ContentSpec spec = readContentSpec(elemName, mCfgFullyValidating, 0);
-                val = spec.getSimpleValidator();
-                if (val == null) {
-                    val = new DFAValidator(DFAState.constructDFA(spec));
-                }
+                val = constructValidator(spec);
                 vldContent = XMLValidator.CONTENT_ALLOW_WS; // checked against DTD
             }
         } else if (isNameStartChar(c)) {
@@ -3092,12 +3114,24 @@ public class FullDTDReader
             return EmptyValidator.getPcdataInstance();
         }
         ContentSpec spec = ChoiceContentSpec.constructMixed(mCfgNsEnabled, m.values());
+        return constructValidator(spec);
+    }
+
+    private StructValidator constructValidator(ContentSpec spec)
+        throws XMLStreamException
+    {
         StructValidator val = spec.getSimpleValidator();
-        if (val == null) {
-            DFAState dfa = DFAState.constructDFA(spec);
-            val = new DFAValidator(dfa);
+        if (val != null) {
+            return val;
         }
-        return val;
+        final int maxCost = mConfig.getMaxDtdDfaSize();
+        DFAState dfa = DFAState.constructDFA(spec, maxCost - mDfaCost);
+        if (dfa == null) {
+            throw constructLimitViolation("Maximum DTD content model size (WstxInputProperties.P_MAX_DTD_DFA_SIZE)",
+                    maxCost);
+        }
+        mDfaCost += dfa.getCost();
+        return new DFAValidator(dfa);
     }
 
     private ContentSpec readContentSpec(final PrefixedName elemName, final boolean construct,

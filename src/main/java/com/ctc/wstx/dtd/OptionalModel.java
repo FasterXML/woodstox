@@ -59,10 +59,10 @@ public class OptionalModel
     }
 
     @Override
-    public void calcFollowPos(BitSet[] followPosSets)
+    public long calcFollowPos(BitSet[] followPosSets)
     {
         // Let's let sub-model do its stuff
-        mModel.calcFollowPos(followPosSets);
+        return mModel.calcFollowPos(followPosSets);
     }
 
     @Override
