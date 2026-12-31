@@ -1,9 +1,6 @@
 package wstxtest.stream;
 
-import java.io.StringReader;
-
 import javax.xml.stream.XMLStreamException;
-import javax.xml.stream.XMLStreamReader;
 
 import org.junit.jupiter.api.Test;
 
@@ -51,11 +48,7 @@ public class TestSymbolTableReset329
 
     private static void parse(WstxInputFactory f, String doc) throws XMLStreamException
     {
-        XMLStreamReader sr = f.createXMLStreamReader(new StringReader(doc));
-        while (sr.hasNext()) {
-            sr.next();
-        }
-        sr.close();
+        streamThrough(constructStreamReader(f, doc));
     }
 
     private static boolean hasSymbol(WstxInputFactory f, String name)
@@ -63,6 +56,6 @@ public class TestSymbolTableReset329
         SymbolTable symbols = f.createPrivateConfig().getSymbols();
         char[] ch = name.toCharArray();
         return symbols.findSymbolIfExists(ch, 0, ch.length,
-                SymbolTable.calcHash(ch, 0, ch.length, symbols.getHashSeed())) != null;
+                SymbolTable.calcHash(name, symbols.getHashSeed())) != null;
     }
 }
