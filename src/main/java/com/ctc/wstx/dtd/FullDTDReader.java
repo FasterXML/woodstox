@@ -488,6 +488,27 @@ public class FullDTDReader
     }
 
     /**
+     * Variant called when reading a document, to include external subset in the
+     * total number of characters read by the owning stream reader.
+     *
+     * @since 7.4
+     */
+    public static DTDSubset readExternalSubset(WstxInputData srcData,
+            WstxInputSource src, ReaderConfig cfg, DTDSubset intSubset,
+            boolean constructFully, int xmlVersion)
+        throws XMLStreamException
+    {
+        FullDTDReader r = new FullDTDReader(src, cfg, intSubset, constructFully, xmlVersion);
+        // Add, not assign: declaration (if any) of subset has already been counted
+        r.mTotalCharsRead += srcData.getTotalCharsRead();
+        try {
+            return r.parseDTD();
+        } finally {
+            srcData.copyTotalCharsReadFrom(r);
+        }
+    }
+
+    /**
      * Method that will parse, process and output contents of an external
      * DTD subset. It will do processing similar to
      * {@link #readExternalSubset}, but additionally will copy its processed
@@ -920,6 +941,7 @@ public class FullDTDReader
              * are still known.
              */
             mCurrInputProcessed += mInputEnd;
+            verifyMaxCharacters();
             mCurrInputRowStart -= mInputEnd;
             try {
                 int count = input.readInto(this);
@@ -976,6 +998,7 @@ public class FullDTDReader
 
         // Need to update offsets properly
         mCurrInputProcessed += mInputEnd;
+        verifyMaxCharacters();
         mCurrInputRowStart -= mInputEnd;
         try {
             int count = mInput.readInto(this);
@@ -1002,6 +1025,7 @@ public class FullDTDReader
         if (mFlattenWriter != null) {
             mFlattenWriter.flush(mInputBuffer, mInputEnd);
         }
+        verifyMaxCharacters();
         try {
             if (mInput.readMore(this, minAmount)) {
                 if (mFlattenWriter != null) {

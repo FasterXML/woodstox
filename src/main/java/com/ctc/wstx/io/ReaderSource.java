@@ -92,6 +92,8 @@ public class ReaderSource
     protected void doInitInputLocation(WstxInputData reader)
     {
         reader.mCurrInputProcessed = mInputProcessed;
+        // XML/text declaration has been read by bootstrapper
+        reader.mTotalCharsRead += mInputProcessed;
         reader.mCurrInputRow = mInputRow;
         reader.mCurrInputRowStart = mInputRowStart;
     }
@@ -135,6 +137,7 @@ public class ReaderSource
         reader.mInputPtr = 0;
         mInputLast = count;
         reader.mInputEnd = count;
+        reader.mTotalCharsRead += count;
 
         return count;
     }
@@ -185,6 +188,7 @@ public class ReaderSource
                 verifyXml11Chars(mBuffer, currAmount, currAmount + actual, reader.mCurrInputProcessed);
             }
             currAmount += actual;
+            reader.mTotalCharsRead += actual;
             minAmount -= actual;
         }
         reader.mInputEnd = mInputLast = currAmount;

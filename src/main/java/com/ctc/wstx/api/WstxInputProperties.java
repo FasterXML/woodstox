@@ -201,7 +201,17 @@ public final class WstxInputProperties
     public final static String P_MAX_ELEMENT_DEPTH = "com.ctc.wstx.maxElementDepth";
 
     /**
-     * Maximum length of input document, in characters.
+     * Maximum total number of characters to read when processing a document,
+     * including expanded content: characters of the main document, external DTD
+     * subset (unless a cached copy is used) and replacement text of each entity
+     * (general and parameter), counted every time entity is expanded.
+     * Before 7.4 only length of individual input sources was limited.
+     *<p>
+     * Limit is checked when more input is needed, so somewhat more content (up to
+     * one input buffer, or replacement text of one entity) may be processed before
+     * exception is thrown.
+     *<p>
+     * Default is {@link Long#MAX_VALUE}, that is, no limit.
      * @since 4.2
      */
     public final static String P_MAX_CHARACTERS = "com.ctc.wstx.maxCharacters";

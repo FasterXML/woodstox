@@ -77,6 +77,7 @@ public final class CharArraySource
         reader.mInputEnd = mInputLast;
         // Also, need to note the fact we're done
         mOffset = mInputLast;
+        reader.mTotalCharsRead += len;
         return len;
     }
 
