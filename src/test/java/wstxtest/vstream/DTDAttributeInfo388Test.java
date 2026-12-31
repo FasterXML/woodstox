@@ -1,10 +1,8 @@
 package wstxtest.vstream;
 
-import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
 
-import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 
 import org.codehaus.stax2.XMLInputFactory2;
@@ -12,8 +10,6 @@ import org.codehaus.stax2.XMLStreamReader2;
 import org.codehaus.stax2.validation.XMLValidationException;
 import org.codehaus.stax2.validation.XMLValidationProblem;
 import org.junit.jupiter.api.Test;
-
-import com.ctc.wstx.stax.WstxInputFactory;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -121,10 +117,10 @@ public class DTDAttributeInfo388Test
 
     private XMLStreamReader2 reader(String xml, boolean validating) throws XMLStreamException
     {
-        XMLInputFactory2 f = new WstxInputFactory();
-        f.setProperty(XMLInputFactory.SUPPORT_DTD, true);
-        f.setProperty(XMLInputFactory.IS_VALIDATING, validating);
-        return (XMLStreamReader2) f.createXMLStreamReader(new StringReader(xml));
+        XMLInputFactory2 f = getNewInputFactory();
+        setSupportDTD(f, true);
+        setValidating(f, validating);
+        return constructStreamReader(f, xml);
     }
 
     private List<XMLValidationProblem> collectProblems(XMLStreamReader2 sr)

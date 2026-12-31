@@ -191,11 +191,7 @@ public class DTDTypingNonValidator
          *   (2) If attribute is normalizable, normalize it without validation
          */
         DTDAttribute attr = findAttrDef(prefix, localName);
-        int index = mAttrCount++;
-        if (index >= mAttrSpecs.length) {
-            mAttrSpecs = (DTDAttribute[]) DataUtil.growArrayBy50Pct(mAttrSpecs);
-        }
-        mAttrSpecs[index] = attr;
+        addAttrSpec(attr);
 
         /* Although undeclared attribute would be a validation error,
          * we don't care here... just need to skip it
@@ -226,11 +222,7 @@ public class DTDTypingNonValidator
     {
         // note: cut'n pasted from above...
         DTDAttribute attr = findAttrDef(prefix, localName);
-        int index = mAttrCount++;
-        if (index >= mAttrSpecs.length) {
-            mAttrSpecs = (DTDAttribute[]) DataUtil.growArrayBy50Pct(mAttrSpecs);
-        }
-        mAttrSpecs[index] = attr;
+        addAttrSpec(attr);
         if (attr != null) {
             if (mHasAttrDefaults) {
                 int specIndex = attr.getSpecialIndex();

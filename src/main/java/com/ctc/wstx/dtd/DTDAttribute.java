@@ -456,8 +456,7 @@ public abstract class DTDAttribute
          *   could use/share a symbol table. Or at least reuse Strings...
          */
         String id = new String(ch, start, len);
-        // [woodstox-core#388]: No Map if DTD declares no general entities
-        EntityDecl ent = (entMap == null) ? null : entMap.get(id);
+        EntityDecl ent = entMap.get(id);
 
         if (ent == null) {
             reportValidationProblem(v, "Referenced entity '"+id+"' not defined");
