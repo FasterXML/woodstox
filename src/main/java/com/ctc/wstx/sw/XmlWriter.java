@@ -628,6 +628,19 @@ public abstract class XmlWriter
     }
 
     /**
+     * @return True for U+FFFE and U+FFFF, which production [2] Char excludes
+     *   in both XML 1.0 and 1.1: they can be included neither literally nor
+     *   as character references ([woodstox#352]).
+     *
+     * @since 7.4
+     */
+    protected static boolean isNonXmlChar(int c)
+    {
+        // Range check since JIT can drop upper bound for `char` arguments
+        return c >= 0xFFFE && c <= 0xFFFF;
+    }
+
+    /**
      * Method called to handle invalid character in textual content requested
      * to be output. Content may be part of textual events (CHARACTER, CDATA),
      * attribute value, COMMENT content or PROCESSING_INSTRUCTION data.

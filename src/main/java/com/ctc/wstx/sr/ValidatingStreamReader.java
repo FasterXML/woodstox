@@ -424,7 +424,10 @@ public class ValidatingStreamReader
                                        DTDSubset intSubset)
         throws XMLStreamException
     {
-        boolean cache = hasConfigFlags(CFG_CACHE_DTDS);
+        // Cached copy may have been read with different access settings, so
+        // can not use cache if access is restricted
+        boolean cache = hasConfigFlags(CFG_CACHE_DTDS)
+            && !mConfig.isExternalDtdAccessRestricted();
         DTDId dtdId;
         try {
             dtdId = constructDtdId(pubId, sysId);
@@ -543,6 +546,14 @@ public class ValidatingStreamReader
               */
              | CFG_XMLID_TYPING
              );
+        /* And DTD may contain declarations from external parameter entities,
+         * only to be read if external entities are supported. Must use current
+         * setting (same as entity expansion), as it may have been changed
+         * since construction of this reader.
+         */
+        if (mConfig.willSupportExternalEntities()) {
+            significantFlags |= CFG_SUPPORT_EXTERNAL_ENTITIES;
+        }
         URI sysRef = (sysId == null || sysId.length() == 0) ? null :
             resolveExtSubsetPath(sysId);
 

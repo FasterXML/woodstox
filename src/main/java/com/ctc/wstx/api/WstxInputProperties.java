@@ -49,23 +49,6 @@ public final class WstxInputProperties
     // // // XML character validation:
 
     /**
-     * Property that was originally intended to control whether readers
-     * verify that characters in text content are fully valid XML characters
-     * (not just Unicode), but support was never actually implemented.
-     *<p>
-     * NOTE: trying to set this property has always failed with
-     * `IllegalArgumentException: Unrecognized property` (see issue #37).
-     * The constant is retained only to avoid breaking source compatibility
-     * for code that references it; it is scheduled for removal in a
-     * future major version.
-     *
-     * @deprecated Since 7.2 (never supported -- see [woodstox#279])
-     */
-    @Deprecated
-    public final static String P_VALIDATE_TEXT_CHARS = "com.ctc.wstx.validateTextChars";
-
-
-    /**
      * Allow all XML 1.1 characters escapes even if input document is described as XML 1.0
      * (in addition to ones allowed in 1.l0).
      *<p>

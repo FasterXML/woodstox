@@ -15,7 +15,7 @@ import com.ctc.wstx.cfg.ErrorConsts;
  *<p>
  * Note: this class is designed to be used with {@link ElementIdMap},
  * and as a result has some information specifically needed by the
- * map implementation (such as collision links).
+ * map implementation (such as links between undefined ids).
  */
 public final class ElementId
 {
@@ -59,16 +59,11 @@ public final class ElementId
     /*
     ////////////////////////////////////////////////////
     // Linking information, needed by the map to keep
-    // track of collided ids, as well as undefined ids
+    // track of undefined ids
     ////////////////////////////////////////////////////
     */
 
     private ElementId mNextUndefined;
-
-    /**
-     * Pointer to the next element within collision chain.
-     */
-    private ElementId mNextColl;
 
     /*
     /////////////////////////////////////////////////
@@ -94,12 +89,6 @@ public final class ElementId
         mNextUndefined = undefined;
     }
 
-    protected void setNextColliding(ElementId nextColl)
-    {
-        // May add/remove link, no point in checking
-        mNextColl = nextColl;
-    }
-
     /*
     /////////////////////////////////////////////////
     // Public API
@@ -113,6 +102,10 @@ public final class ElementId
     
     public boolean isDefined() { return mDefined; }
 
+    /**
+     * @deprecated since 7.4; not used by {@link ElementIdMap} any more.
+     */
+    @Deprecated
     public boolean idMatches(char[] buf, int start, int len)
     {
         if (mIdValue.length() != len) {
@@ -133,13 +126,23 @@ public final class ElementId
         return true;
     }
 
+    /**
+     * @deprecated since 7.4; not used by {@link ElementIdMap} any more.
+     */
+    @Deprecated
     public boolean idMatches(String idStr)
     {
         return mIdValue.equals(idStr);
     }
 
     public ElementId nextUndefined() { return mNextUndefined; }
-    public ElementId nextColliding() { return mNextColl; }
+
+    /**
+     * @deprecated since 7.4; {@link ElementIdMap} does not chain colliding
+     *   ids any more: always returns null.
+     */
+    @Deprecated
+    public ElementId nextColliding() { return null; }
 
     public void markDefined(Location defLoc) {
         if (mDefined) { // sanity check
