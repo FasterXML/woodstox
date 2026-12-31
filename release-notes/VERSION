@@ -9,6 +9,11 @@ Project: woodstox
 #282: Remove deprecated, never-supported property `WstxInputProperties.P_VALIDATE_TEXT_CHARS`
 #313: Improve performance of `BasicStreamReader.readTextSecondary()` by using bulk-copy
  (contributed by @winfriedgerlach)
+#329: All `WstxInputFactory` instances stop retaining new symbols once shared
+  `SymbolTable` reaches its limits
+  (each factory now has its own symbol table: reuse factories for best performance,
+   as names are no longer retained across factory instances)
+ (reported by @winfriedgerlach)
 #339: add fast path to BasicStreamReader.readEndElem()
  (contributed by @winfriedgerlach)
 #344: Avoid double copy of attribute values and namespace URIs in `AttributeCollector`
