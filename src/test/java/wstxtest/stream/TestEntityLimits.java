@@ -374,6 +374,24 @@ public class TestEntityLimits
                 "<!ATTLIST root attr CDATA '"+value+"'>", "Maximum attribute size");
     }
 
+    @Test
+    public void testMaxEntityExpansionLengthViaSchemaFactory() throws XMLStreamException
+    {
+        final String prop = WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH;
+        // expands to 40 chars
+        final String dtd = "<!ENTITY % a '0123456789'>\n<!ENTITY b '%a;%a;%a;%a;'>";
+        XMLValidationSchemaFactory f = XMLValidationSchemaFactory.newInstance(
+                XMLValidationSchema.SCHEMA_ID_DTD);
+        assertTrue(f.isPropertySupported(prop));
+        assertEquals(Long.valueOf(ReaderConfig.DEFAULT_MAX_ENTITY_EXPANSION_LENGTH),
+                f.getProperty(prop));
+        assertTrue(f.setProperty(prop, 39L));
+        verifyLimitFail(() -> f.createSchema(new StringReader(dtd)),
+                "Maximum entity expansion length");
+        assertTrue(f.setProperty(prop, 40L));
+        assertNotNull(f.createSchema(new StringReader(dtd)));
+    }
+
     private void verifySchemaFactoryLimit(String prop, int defaultValue, String dtd, String msg)
         throws XMLStreamException
     {
