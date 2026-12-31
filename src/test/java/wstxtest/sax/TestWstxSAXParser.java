@@ -6,7 +6,6 @@ import java.nio.file.Path;
 import java.util.*;
 
 import javax.xml.XMLConstants;
-import javax.xml.stream.XMLInputFactory;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -20,7 +19,6 @@ import org.xml.sax.ext.Locator2;
 import org.xml.sax.helpers.DefaultHandler;
 
 import com.ctc.wstx.sax.WstxSAXParser;
-import com.ctc.wstx.stax.WstxInputFactory;
 
 import wstxtest.BaseWstxTest;
 
@@ -584,113 +582,6 @@ public class TestWstxSAXParser extends BaseWstxTest
         }
     }
 
-    private final static String INVALID_DOC = "<!DOCTYPE root [<!ELEMENT root EMPTY>]>\n"
-            +"<root>\n<a/><b/></root>";
-
-    // Validation errors are not fatal: parsing continues if handler allows it
-    @Test
-    public void testValidationErrorsReported() throws Exception
-    {
-        WstxSAXParser p = new WstxSAXParser();
-        p.setFeature(FEATURE_BASE+"validation", true);
-        Recorder h = new Recorder();
-        p.setContentHandler(h);
-        p.setErrorHandler(h);
-        p.parse(source(INVALID_DOC, BASE_ID));
-        assertEquals(Arrays.asList("start(root)", "start(a)", "end(a)",
-                "start(b)", "end(b)", "end(root)"), withoutText(h.events));
-        assertFalse(h.errors.isEmpty());
-        SAXParseException e = h.errors.get(0);
-        assertEquals(BASE_ID, e.getSystemId());
-        assertTrue("Line: "+e.getLineNumber(), e.getLineNumber() >= 2);
-        assertTrue(h.fatalErrors.isEmpty());
-
-        // Not validating: nothing to report
-        p.setFeature(FEATURE_BASE+"validation", false);
-        h.errors.clear();
-        p.parse(source(INVALID_DOC));
-        assertTrue(h.errors.isEmpty());
-    }
-
-    // Also for problems in DTD itself, not just content
-    @Test
-    public void testValidationErrorInDtd() throws Exception
-    {
-        WstxSAXParser p = new WstxSAXParser();
-        p.setFeature(FEATURE_BASE+"validation", true);
-        Recorder h = new Recorder();
-        p.setContentHandler(h);
-        p.setErrorHandler(h);
-        p.parse(source("<!DOCTYPE root [<!ELEMENT root EMPTY>\n"
-                +"<!ATTLIST root type (a|b) 'c'>]><root type='a'/>"));
-        assertEquals(Arrays.asList("start(root)", "end(root)"), h.events);
-        assertEquals(1, h.errors.size());
-        verifyException(h.errors.get(0), "Invalid default value");
-        assertTrue(h.fatalErrors.isEmpty());
-    }
-
-    // Exception by ErrorHandler ends parsing; passed as is. Problems both in content
-    // and in DTD; latter handled differently if there is a LexicalHandler
-    @Test
-    public void testExceptionFromErrorHandler() throws Exception
-    {
-        final String INVALID_DTD =
-                "<!DOCTYPE root [<!ELEMENT root ANY><!ATTLIST root type (a|b) 'c'>]><root/>";
-        for (String xml : new String[] { INVALID_DOC, INVALID_DTD }) {
-            for (boolean lexical : new boolean[] { false, true }) {
-                verifyErrorHandlerException(xml, lexical, new SAXException("from handler"));
-                verifyErrorHandlerException(xml, lexical, new SAXParseException("from handler", null));
-            }
-        }
-    }
-
-    private void verifyErrorHandlerException(String xml, boolean lexical, SAXException ex)
-        throws Exception
-    {
-        WstxSAXParser p = new WstxSAXParser();
-        p.setFeature(FEATURE_BASE+"validation", true);
-        Recorder h = new Recorder() {
-            @Override
-            public void error(SAXParseException e) throws SAXException { throw ex; }
-        };
-        p.setErrorHandler(h);
-        if (lexical) {
-            p.setProperty(PROP_LEXICAL, h);
-        }
-        String desc = "lexical="+lexical+": "+xml;
-        assertSame(desc, ex, Assertions.assertThrows(SAXException.class,
-                () -> p.parse(source(xml))));
-        assertTrue(desc, h.fatalErrors.isEmpty());
-    }
-
-    @Test
-    public void testValidationErrorWithoutHandler() throws Exception
-    {
-        WstxSAXParser p = new WstxSAXParser();
-        p.setFeature(FEATURE_BASE+"validation", true);
-        verifyFailure(SAXParseException.class, "EMPTY content", () -> p.parse(source(INVALID_DOC)));
-    }
-
-    // Reporter of the Stax factory is still called, with or without ErrorHandler
-    @Test
-    public void testValidationErrorWithStaxReporter() throws Exception
-    {
-        for (boolean useHandler : new boolean[] { false, true }) {
-            final List<String> reported = new ArrayList<>();
-            WstxInputFactory f = new WstxInputFactory();
-            f.setProperty(XMLInputFactory.IS_VALIDATING, true);
-            f.setXMLReporter((msg, type, info, loc) -> reported.add(msg));
-            WstxSAXParser p = new WstxSAXParser(f, false);
-            Recorder h = new Recorder();
-            if (useHandler) {
-                p.setErrorHandler(h);
-            }
-            p.parse(source(INVALID_DOC));
-            assertFalse(reported.isEmpty());
-            assertEquals(useHandler ? reported.size() : 0, h.errors.size());
-        }
-    }
-
     // SAXParseException by handler is to be passed as is, not wrapped
     @Test
     public void testParseExceptionFromHandler() throws Exception
@@ -723,12 +614,6 @@ public class TestWstxSAXParser extends BaseWstxTest
         verifyException(Assertions.assertThrows(type, call), msg);
     }
 
-    private static List<String> withoutText(List<String> events) {
-        List<String> result = new ArrayList<>(events);
-        result.removeIf(e -> e.startsWith("chars("));
-        return result;
-    }
-
     private static InputSource source(String xml) {
         return new InputSource(new StringReader(xml));
     }
@@ -753,9 +638,6 @@ public class TestWstxSAXParser extends BaseWstxTest
     private static class Recorder extends DefaultHandler2
     {
         final List<String> events = new ArrayList<>();
-
-        final List<SAXParseException> errors = new ArrayList<>();
-        final List<SAXParseException> fatalErrors = new ArrayList<>();
 
         /** Prefix of event to throw an exception for, if any */
         String failOn;
@@ -787,10 +669,6 @@ public class TestWstxSAXParser extends BaseWstxTest
         public void comment(char[] ch, int start, int len) throws SAXException {
             add("comment("+new String(ch, start, len)+")");
         }
-        @Override
-        public void error(SAXParseException e) throws SAXException { errors.add(e); }
-        @Override
-        public void fatalError(SAXParseException e) { fatalErrors.add(e); }
         @Override
         public void startCDATA() throws SAXException { add("startCDATA"); }
         @Override

@@ -20,7 +20,6 @@ import java.net.URL;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.SAXParser;
 import javax.xml.stream.Location;
-import javax.xml.stream.XMLReporter;
 import javax.xml.stream.XMLResolver;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
@@ -33,8 +32,6 @@ import org.xml.sax.ext.LexicalHandler;
 import org.xml.sax.ext.Locator2;
 
 //import org.codehaus.stax2.DTDInfo;
-import org.codehaus.stax2.XMLReporter2;
-import org.codehaus.stax2.validation.XMLValidationProblem;
 
 
 
@@ -110,10 +107,8 @@ import org.codehaus.stax2.validation.XMLValidationProblem;
 
 
 import com.ctc.wstx.api.ReaderConfig;
-import com.ctc.wstx.cfg.ErrorConsts;
 import com.ctc.wstx.dtd.DTDEventListener;
 import com.ctc.wstx.exc.WstxIOException;
-import com.ctc.wstx.exc.WstxValidationException;
 import com.ctc.wstx.io.DefaultInputResolver;
 import com.ctc.wstx.io.InputBootstrapper;
 import com.ctc.wstx.io.ReaderBootstrapper;
@@ -239,8 +234,6 @@ public class WstxSAXParser
         mConfig.setDtdResolver(new ResolverProxy(origDtdResolver));
         mConfig.setEntityResolver(new ResolverProxy(origEntityResolver));
         mConfig.setDTDEventListener(this);
-        // and validation problems need to go to SAX ErrorHandler
-        mConfig.setXMLReporter(new ReporterProxy(mConfig.getXMLReporter()));
 
         /* These settings do NOT make sense as generic defaults, but
          * are helpful when using some test frameworks. Specifically,
@@ -618,13 +611,6 @@ public class WstxSAXParser
         // make sure state is not carried forward. Thus:
         cfg.resetState();
 
-        // Content of entities can only be validated if they are expanded: so must
-        // do that when validating, even if not otherwise enabled
-        final boolean replaceEntityRefs = cfg.willReplaceEntityRefs();
-        if (cfg.willValidateWithDTD() && cfg.willSupportDTDs()) {
-            cfg.doReplaceEntityRefs(true);
-        }
-
         try {
             String inputEnc = input.getEncoding();
             String publicId = input.getPublicId();
@@ -663,12 +649,9 @@ public class WstxSAXParser
             }
 
             fireEvents();
-        } catch (WrappedSaxException e) { // from handler, to be passed as is
-            throw e.getSaxException();
         } catch (Exception e) {
             throwSaxException(e);
         } finally {
-            cfg.doReplaceEntityRefs(replaceEntityRefs);
             // Could try holding onto the buffers, too... but
             // maybe it's better to allow them to be reclaimed, if
             // needed by GC
@@ -798,7 +781,11 @@ public class WstxSAXParser
                 String pubId = mScanner.getDTDPublicId();
                 mLexicalHandler.startDTD(rootName, pubId, sysId);
                 // Ok, let's get rest (if any) read:
-                /*DTDInfo dtdInfo =*/ mScanner.getDTDInfo();
+                try {
+                    /*DTDInfo dtdInfo =*/ mScanner.getDTDInfo();
+                } catch (WrappedSaxException wse) {
+                    throw wse.getSaxException();
+                }
                 mLexicalHandler.endDTD();
             }
             break;
@@ -1432,74 +1419,6 @@ public class WstxSAXParser
                 return mFallback.resolveEntity(publicID, systemID, baseURI, namespace);
             }
             return null;
-        }
-    }
-
-    /*
-    /////////////////////////////////////////////////
-    // Helper class for reporting validation problems
-    /////////////////////////////////////////////////
-     */
-
-    /**
-     * Simple helper class that passes validation problems to SAX
-     * ErrorHandler: if it does not throw an exception, parsing continues.
-     */
-    final class ReporterProxy
-        implements XMLReporter2
-    {
-        /**
-         * Stax reporter originally configured on the factory, if any: gets
-         * all problems, including ones not passed to ErrorHandler.
-         */
-        private final XMLReporter mReporter;
-
-        public ReporterProxy(XMLReporter reporter) {
-            mReporter = reporter;
-        }
-
-        @Override
-        public void report(String msg, String type, Object info, Location loc)
-            throws XMLStreamException
-        {
-            if (mReporter != null) {
-                mReporter.report(msg, type, info, loc);
-            }
-        }
-
-        @Override
-        public void report(XMLValidationProblem prob) throws XMLStreamException
-        {
-            if (mReporter instanceof XMLReporter2) {
-                ((XMLReporter2) mReporter).report(prob);
-            } else {
-                report(prob.getMessage(), prob.getType(), prob, prob.getLocation());
-            }
-            // Other types are informational, not validation problems
-            if (!ErrorConsts.WT_VALIDATION.equals(prob.getType())) {
-                return;
-            }
-            final boolean isError = prob.getSeverity() >= XMLValidationProblem.SEVERITY_ERROR;
-            if (mErrorHandler == null) {
-                // Same as without reporter: fail on errors, ignore warnings
-                if (isError && mReporter == null) {
-                    throw WstxValidationException.create(prob);
-                }
-                return;
-            }
-            final Location loc = prob.getLocation();
-            final SAXParseException e = new SAXParseException(prob.getMessage(),
-                    loc.getPublicId(), loc.getSystemId(),
-                    loc.getLineNumber(), loc.getColumnNumber());
-            try {
-                if (isError) {
-                    mErrorHandler.error(e);
-                } else {
-                    mErrorHandler.warning(e);
-                }
-            } catch (SAXException sex) {
-                throw new WrappedSaxException(sex);
-            }
         }
     }
 
