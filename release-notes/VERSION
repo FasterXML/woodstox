@@ -66,7 +66,7 @@ Project: woodstox
   (also supported by `DTDSchemaFactory`; and close input of external DTD subset if
    reading it fails)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
-- Update to `stax2-api` 4.3.2 (from 4.3.1)
+- Update to `stax2-api` 4.3.3 (from 4.3.1)
 
 7.3.0 (28-Sep-2026)
 
