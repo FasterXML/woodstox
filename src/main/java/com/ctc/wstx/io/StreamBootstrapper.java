@@ -93,7 +93,8 @@ public final class StreamBootstrapper
     /**
      * Encoding explicitly specified by the caller, if any (null if none): used for
      * decoding content, regardless of encoding xml declaration (if any) specifies,
-     * unless there is a BOM, or content is detected to be UTF-16 or UTF-32.
+     * unless content is detected to be UTF-16 or UTF-32, or has a UTF-8 BOM and
+     * encoding specified is neither UTF-8 nor CESU-8.
      *
      * @since 7.4
      */
@@ -152,9 +153,8 @@ public final class StreamBootstrapper
     }
 
     /**
-     * @param encoding Encoding to use instead of one in xml declaration, unless
-     *   there is a BOM, or content is detected to be UTF-16 or UTF-32;
-     *   null or empty to auto-detect
+     * @param encoding Encoding to use instead of one in xml declaration, unless BOM
+     *   or auto-detection indicates a different one; null or empty to auto-detect
      *
      * @since 7.4
      */
@@ -176,9 +176,8 @@ public final class StreamBootstrapper
     }
 
     /**
-     * @param encoding Encoding to use instead of one in xml declaration, unless
-     *   there is a BOM, or content is detected to be UTF-16 or UTF-32;
-     *   null or empty to auto-detect
+     * @param encoding Encoding to use instead of one in xml declaration, unless BOM
+     *   or auto-detection indicates a different one; null or empty to auto-detect
      *
      * @since 7.4
      */
@@ -316,8 +315,9 @@ public final class StreamBootstrapper
     }
     
     /**
-     * @return Encoding actually used: either one explicitly passed, or one
-     *   that was auto-detected
+     * @return Encoding actually used: name passed by the caller, if that was used (but
+     *   with byte order for "UTF-16" and "UTF-32"); otherwise one from xml declaration,
+     *   or auto-detected
      */
     @Override
     public String getInputEncoding() {
@@ -495,10 +495,8 @@ public final class StreamBootstrapper
                 || mByteBuffer[mInputPtr] != 0x4C || mByteBuffer[mInputPtr+1] != 0x6F) {
             return;
         }
-        final Charset cs;
-        try {
-            cs = Charset.forName(explicitEnc);
-        } catch (IllegalArgumentException e) { // reported later on
+        final Charset cs = findCharset(explicitEnc);
+        if (cs == null) {
             return;
         }
         final int[] codes = new int[256];
@@ -541,7 +539,7 @@ public final class StreamBootstrapper
             if (!mByteSizeFound && mInputPtr < mInputEnd) {
                 mBigEndian = (mByteBuffer[mInputPtr] == 0);
             }
-        } else if (!mByteSizeFound) {
+        } else {
             skipExplicitBOM(enc);
         }
         return enc;
@@ -558,16 +556,11 @@ public final class StreamBootstrapper
         if (mInputPtr >= mInputEnd || mByteBuffer[mInputPtr] >= 0) {
             return;
         }
-        final byte[] bom;
-        try {
-            Charset cs = Charset.forName(enc);
-            if (!cs.canEncode() || !cs.newEncoder().canEncode('\uFEFF')) {
-                return;
-            }
-            bom = "\uFEFF".getBytes(cs);
-        } catch (IllegalArgumentException e) { // reported later on
+        final Charset cs = findCharset(enc);
+        if (cs == null || !cs.canEncode() || !cs.newEncoder().canEncode('\uFEFF')) {
             return;
         }
+        final byte[] bom = "\uFEFF".getBytes(cs);
         if (!ensureLoaded(bom.length)) {
             return;
         }
@@ -588,16 +581,29 @@ public final class StreamBootstrapper
         // ("cp1251" to "IBM1251"). But it considers some of the aliases of
         // UTF-16 to be big-endian, whereas we can detect endianness
         if (normEnc != CharsetNames.CS_UTF16) {
-            try {
-                return CharsetNames.normalize(Charset.forName(enc).name());
-            } catch (IllegalArgumentException e) { // illegal or unsupported name
-                // Used for unknown EBCDIC variants too: must fail, not decode incorrectly
-                if (normEnc.equals(CharsetNames.CS_EBCDIC_SUBSET)) {
-                    return enc;
-                }
+            Charset cs = findCharset(enc);
+            if (cs != null) {
+                return CharsetNames.normalize(cs.name());
+            }
+            // Used for unknown EBCDIC variants too: must fail, not decode incorrectly
+            if (normEnc.equals(CharsetNames.CS_EBCDIC_SUBSET)) {
+                return enc;
             }
         }
         return normEnc;
+    }
+
+    /**
+     * @return JDK charset with given name; null if name is illegal or not supported
+     *   (to be reported when constructing the Reader)
+     */
+    private static Charset findCharset(String enc)
+    {
+        try {
+            return Charset.forName(enc);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /**
