@@ -92,7 +92,8 @@ public final class StreamBootstrapper
 
     /**
      * Encoding explicitly specified by the caller, if any (null if none): used for
-     * decoding content, regardless of encoding xml declaration (if any) specifies.
+     * decoding content, regardless of encoding xml declaration (if any) specifies,
+     * unless there is a BOM.
      *
      * @since 7.4
      */
@@ -151,8 +152,8 @@ public final class StreamBootstrapper
     }
 
     /**
-     * @param encoding Encoding to use instead of one in xml declaration;
-     *   null or empty to auto-detect
+     * @param encoding Encoding to use instead of one in xml declaration, unless
+     *   there is a BOM; null or empty to auto-detect
      *
      * @since 7.4
      */
@@ -174,8 +175,8 @@ public final class StreamBootstrapper
     }
 
     /**
-     * @param encoding Encoding to use instead of one in xml declaration;
-     *   null or empty to auto-detect
+     * @param encoding Encoding to use instead of one in xml declaration, unless
+     *   there is a BOM; null or empty to auto-detect
      *
      * @since 7.4
      */
@@ -217,7 +218,8 @@ public final class StreamBootstrapper
 
         // Now, have we figured out the encoding?
 
-        if (mExplicitEncoding != null) {
+        // (note: BOM is conclusive, so it has precedence over explicit encoding)
+        if (mExplicitEncoding != null && !mHadBOM) {
             normEnc = resolveExplicitEncoding(mExplicitEncoding);
             // Name may specify endianness too (otherwise use what was detected)
             if (normEnc == CharsetNames.CS_UTF32BE) {
@@ -311,8 +313,8 @@ public final class StreamBootstrapper
     }
     
     /**
-     * @return Encoding actually used: one explicitly passed, if any;
-     *   otherwise one that was auto-detected
+     * @return Encoding actually used: one explicitly passed, if any (and if there
+     *   is no BOM); otherwise one that was auto-detected
      */
     @Override
     public String getInputEncoding() {
@@ -353,6 +355,8 @@ public final class StreamBootstrapper
         // Let's first set defaults:
         mBytesPerChar = 0;
         mBigEndian = true;
+        // Not necessarily 0, if we were passed a buffer
+        final int start = mInputPtr;
 
         /* Ok; first just need 4 bytes for determining bytes-per-char from
          * BOM or first char(s) of likely xml declaration:
@@ -360,10 +364,10 @@ public final class StreamBootstrapper
         if (ensureLoaded(4)) {
             bomblock:
             do { // BOM/auto-detection block
-                int quartet = (mByteBuffer[0] << 24)
-                    | ((mByteBuffer[1] & 0xFF) << 16)
-                    | ((mByteBuffer[2] & 0xFF) << 8)
-                    | (mByteBuffer[3] & 0xFF);
+                int quartet = (mByteBuffer[start] << 24)
+                    | ((mByteBuffer[start+1] & 0xFF) << 16)
+                    | ((mByteBuffer[start+2] & 0xFF) << 8)
+                    | (mByteBuffer[start+3] & 0xFF);
 
                 /* Handling of (usually) optional BOM (required for
                  * multi-byte formats); first 32-bit charsets:
@@ -371,10 +375,12 @@ public final class StreamBootstrapper
                 switch (quartet) {
                 case 0x0000FEFF:
                     mBigEndian = true;
-                    mInputPtr = mBytesPerChar = 4;
+                    mBytesPerChar = 4;
+                    mInputPtr += 4;
                     break bomblock;
                 case 0xFFFE0000: // UCS-4, LE?
-                    mInputPtr = mBytesPerChar = 4;
+                    mBytesPerChar = 4;
+                    mInputPtr += 4;
                     mBigEndian = false;
                     break bomblock;
                 case 0x0000FFFE: // UCS-4, in-order...
@@ -388,19 +394,21 @@ public final class StreamBootstrapper
                 // Ok, if not, how about 16-bit encoding BOMs?
                 int msw = quartet >>> 16;
                 if (msw == 0xFEFF) { // UTF-16, BE
-                    mInputPtr = mBytesPerChar = 2;
+                    mBytesPerChar = 2;
+                    mInputPtr += 2;
                     mBigEndian = true;
                     break;
                 }
                 if (msw == 0xFFFE) { // UTF-16, LE
-                    mInputPtr = mBytesPerChar = 2;
+                    mBytesPerChar = 2;
+                    mInputPtr += 2;
                     mBigEndian = false;
                     break;
                 }
 
                 // And if not, then UTF-8 BOM?
                 if ((quartet >>> 8) == 0xEFBBBF) { // UTF-8
-                    mInputPtr = 3;
+                    mInputPtr += 3;
                     mBytesPerChar = 1;
                     mBigEndian = true; // doesn't really matter
                     break;
@@ -457,7 +465,7 @@ public final class StreamBootstrapper
                  */
             } while (false); // BOM/auto-detection block
             
-            mHadBOM = (mInputPtr > 0);
+            mHadBOM = (mInputPtr > start);
 
             // Let's update location markers to ignore BOM.
             mInputProcessed = -mInputPtr;

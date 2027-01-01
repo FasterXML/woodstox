@@ -85,6 +85,35 @@ public class TestSourceEncoding extends BaseWstxTest
         }
     }
 
+    // BOM has precedence over both explicit encoding and xml declaration
+    @Test
+    public void testConflictingByteOrderMark() throws Exception
+    {
+        for (String actual : new String[] { "UTF-8", "UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE" }) {
+            for (String enc : new String[] { ENC, "windows-1252", "UTF-8", "UTF-16BE", "UTF-16LE", "UTF-32" }) {
+                for (String decl : new String[] { "", "<?xml version='1.0' encoding='"+ENC+"'?>" }) {
+                    verifyText(saxSource(("\uFEFF"+decl+"<root>"+TEXT+"</root>").getBytes(actual), enc));
+                }
+            }
+        }
+    }
+
+    // BOM must be found at the start of the document, not of the underlying array
+    @Test
+    public void testByteOrderMarkWithOffset() throws Exception
+    {
+        for (String actual : new String[] { "UTF-8", "UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE" }) {
+            for (String enc : new String[] { null, ENC }) {
+                byte[] doc = ("\uFEFF<root>"+TEXT+"</root>").getBytes(actual);
+                byte[] b = new byte[doc.length + 5];
+                System.arraycopy(doc, 0, b, 5, doc.length);
+                Stax2ByteArraySource src = new Stax2ByteArraySource(b, 5, doc.length);
+                src.setEncoding(enc);
+                verifyText(src);
+            }
+        }
+    }
+
     // Byte order must be detected if encoding does not specify it
     @Test
     public void testByteOrderDetection() throws Exception
