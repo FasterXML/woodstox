@@ -205,8 +205,9 @@ public final class StreamBootstrapper
         }
 
         resolveStreamEncoding();
-        if (mExplicitEncoding != null && !mHadBOM) {
-            resolveExplicitTranslation();
+        final String explicitEnc = resolveExplicitEncoding();
+        if (explicitEnc != null) {
+            resolveExplicitTranslation(explicitEnc);
         }
 
         if (hasXmlDecl()) {
@@ -227,16 +228,8 @@ public final class StreamBootstrapper
 
         // Now, have we figured out the encoding?
 
-        // (note: BOM is conclusive, as is detection of a multi-byte encoding, so
-        // explicit encoding is not used with those)
-        if (mExplicitEncoding != null && !mHadBOM && mBytesPerChar <= 1) {
-            normEnc = resolveExplicitEncoding(mExplicitEncoding);
-            // Name may specify endianness too (otherwise use what was detected)
-            if (normEnc == CharsetNames.CS_UTF32BE) {
-                mBigEndian = true;
-            } else if (normEnc == CharsetNames.CS_UTF32LE) {
-                mBigEndian = false;
-            }
+        if (explicitEnc != null) {
+            normEnc = explicitEnc;
         } else if (normEnc == null) { // not via xml declaration
             /* 21-Sep-2007, TSa: As with any non-UTF-8 encoding, declaration
              * isn't optional any more. Besides, we need that information
@@ -262,7 +255,7 @@ public final class StreamBootstrapper
                 normEnc = CharsetNames.CS_UTF8;
             }
         }
-        mInputEncoding = normEnc;
+        mInputEncoding = (explicitEnc == null) ? normEnc : mExplicitEncoding;
 
         // And then the reader. Let's figure out if we can use our own fast
         // implementations first:
@@ -495,7 +488,7 @@ public final class StreamBootstrapper
      * xml declaration differently from the others: so if it looks like we have EBCDIC,
      * need to use explicitly specified encoding for reading the declaration.
      */
-    private void resolveExplicitTranslation()
+    private void resolveExplicitTranslation(String explicitEnc)
     {
         // All variants have the same codes for "<?"
         if ((mInputEnd - mInputPtr) < 2
@@ -504,7 +497,7 @@ public final class StreamBootstrapper
         }
         final Charset cs;
         try {
-            cs = Charset.forName(resolveExplicitEncoding(mExplicitEncoding));
+            cs = Charset.forName(explicitEnc);
         } catch (IllegalArgumentException e) { // reported later on
             return;
         }
@@ -521,9 +514,74 @@ public final class StreamBootstrapper
     }
 
     /**
-     * @return Normalized name of explicitly specified encoding
+     * Method called after auto-detection, to figure out if explicitly specified
+     * encoding (if any) is to be used; and if so, to resolve byte order and skip
+     * BOM, in cases auto-detection does not cover.
+     *
+     * @return Normalized name of explicitly specified encoding, if it is to be used;
+     *   null if not
      */
-    private static String resolveExplicitEncoding(String enc)
+    private String resolveExplicitEncoding()
+        throws IOException
+    {
+        // BOM is conclusive, as is detection of a multi-byte encoding
+        if (mExplicitEncoding == null || mBytesPerChar > 1) {
+            return null;
+        }
+        final String enc = normalizeExplicitEncoding(mExplicitEncoding);
+        if (mHadBOM) { // UTF-8 one, but CESU-8 has the same
+            return (enc == CharsetNames.CS_UTF8 || enc.equals("CESU-8")) ? enc : null;
+        }
+        if (enc == CharsetNames.CS_UTF32BE) {
+            mBigEndian = true;
+        } else if (enc == CharsetNames.CS_UTF32LE) {
+            mBigEndian = false;
+        } else if (enc == CharsetNames.CS_UTF16 || enc == CharsetNames.CS_UTF32) {
+            // First character must be '<' or white space, so one of bytes is 0
+            if (!mByteSizeFound && mInputPtr < mInputEnd) {
+                mBigEndian = (mByteBuffer[mInputPtr] == 0);
+            }
+        } else if (!mByteSizeFound) {
+            skipExplicitBOM(enc);
+        }
+        return enc;
+    }
+
+    /**
+     * Some other encodings (GB18030, for example) can have a BOM too, which
+     * auto-detection does not know about.
+     */
+    private void skipExplicitBOM(String enc)
+        throws IOException
+    {
+        // No need to check further for content that starts with an ASCII character
+        if (mInputPtr >= mInputEnd || mByteBuffer[mInputPtr] >= 0) {
+            return;
+        }
+        final byte[] bom;
+        try {
+            Charset cs = Charset.forName(enc);
+            if (!cs.canEncode() || !cs.newEncoder().canEncode('\uFEFF')) {
+                return;
+            }
+            bom = "\uFEFF".getBytes(cs);
+        } catch (IllegalArgumentException e) { // reported later on
+            return;
+        }
+        if (!ensureLoaded(bom.length)) {
+            return;
+        }
+        for (int i = 0; i < bom.length; ++i) {
+            if (mByteBuffer[mInputPtr + i] != bom[i]) {
+                return;
+            }
+        }
+        mInputPtr += bom.length;
+        mInputProcessed = -mInputPtr;
+        mInputRowStart = mInputPtr;
+    }
+
+    private static String normalizeExplicitEncoding(String enc)
     {
         String normEnc = CharsetNames.normalize(enc);
         // JDK knows more aliases, and the name we normalize to may not be one of them
@@ -533,7 +591,10 @@ public final class StreamBootstrapper
             try {
                 return CharsetNames.normalize(Charset.forName(enc).name());
             } catch (IllegalArgumentException e) { // illegal or unsupported name
-                ;
+                // Used for unknown EBCDIC variants too: must fail, not decode incorrectly
+                if (normEnc.equals(CharsetNames.CS_EBCDIC_SUBSET)) {
+                    return enc;
+                }
             }
         }
         return normEnc;

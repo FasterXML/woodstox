@@ -167,8 +167,12 @@ public class TestSourceEncoding extends BaseWstxTest
             }
             // and when it can not be detected, one specified must be used
             for (String enc : new String[] { "UTF-16", "UTF-32" }) {
-                verifyText(("\n<root>"+TEXT+"</root>").getBytes(enc+order), enc+order);
+                byte[] doc = ("\n<root>"+TEXT+"</root>").getBytes(enc+order);
+                verifyText(doc, enc+order);
+                // or the order of the first character, if none specified
+                verifyText(doc, enc);
             }
+            verifyText(("<root>"+TEXT+"</root>").getBytes("UTF-16"+order), "UTF-16");
         }
     }
 
@@ -180,6 +184,37 @@ public class TestSourceEncoding extends BaseWstxTest
         verifyText(doc(), "cp1252");
         final String text = "\u043F\u0440\u0438";
         verifyText(text, ("<root>"+text+"</root>").getBytes("windows-1251"), "cp1251");
+    }
+
+    // Encodings with BOM that auto-detection does not know, or considers UTF-8
+    @Test
+    public void testByteOrderMarkOtherEncodings() throws Exception
+    {
+        for (String enc : new String[] { "GB18030", "CESU-8", "x-MacThai" }) {
+            if (Charset.isSupported(enc)) { // optional for JDKs
+                String text = enc.equals("x-MacThai") ? "\u0E01" : (TEXT + "\uD83D\uDE00");
+                for (String decl : new String[] { "", "<?xml version='1.0'?>" }) {
+                    verifyText(text, ("\uFEFF"+decl+"<root>"+text+"</root>").getBytes(enc), enc);
+                }
+            }
+        }
+    }
+
+    // Name passed is to be returned, if that encoding was used
+    @Test
+    public void testGetEncoding() throws Exception
+    {
+        verifyGetEncoding("latin1", doc(), "latin1");
+        verifyGetEncoding("UTF-16LE", "<?xml version='1.0'?><root/>".getBytes("UTF-16LE"), "UTF-16");
+        verifyGetEncoding("UTF-8", "\uFEFF<root/>".getBytes("UTF-8"), ENC);
+    }
+
+    private void verifyGetEncoding(String exp, byte[] doc, String enc) throws Exception
+    {
+        XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(
+                new ByteArrayInputStream(doc), enc);
+        assertEquals(exp, sr.getEncoding());
+        sr.close();
     }
 
     // Not all EBCDIC variants can be detected from xml declaration
@@ -211,16 +246,20 @@ public class TestSourceEncoding extends BaseWstxTest
     public void testUnsupportedEncoding() throws Exception
     {
         final boolean[] closed = new boolean[1];
-        Stax2BlockSource src = stax2Source(closed);
-        src.setEncoding("bogus");
-        try {
-            getNewInputFactory().createXMLStreamReader(src);
-            fail("Should not pass");
-        } catch (XMLStreamException e) {
-            verifyException(e, "Unsupported encoding");
+        // Latter is a valid name, but not supported by JDK; must not use another EBCDIC variant
+        for (String enc : new String[] { "bogus", "ebcdic-cp-tr" }) {
+            closed[0] = false;
+            Stax2BlockSource src = stax2Source(closed);
+            src.setEncoding(enc);
+            try {
+                getNewInputFactory().createXMLStreamReader(src);
+                fail("Should not pass");
+            } catch (XMLStreamException e) {
+                verifyException(e, "Unsupported encoding");
+            }
+            // Stream owned by Woodstox, must be closed
+            assertTrue(closed[0]);
         }
-        // Stream owned by Woodstox, must be closed
-        assertTrue(closed[0]);
     }
 
     // Without explicit encoding (null or empty), must use auto-detection
