@@ -628,7 +628,6 @@ public class WstxInputFactory
         return doCreateSR(cfg, systemId, bs, forER, autoCloseInput);
     }
 
-    @SuppressWarnings("resource")
     protected XMLStreamReader2 createSR(SystemId systemId, InputStream in, String enc,
     		boolean forER, boolean autoCloseInput)
         throws XMLStreamException
@@ -638,19 +637,8 @@ public class WstxInputFactory
             throw new IllegalArgumentException("Null InputStream is not a valid argument");
         }
         ReaderConfig cfg = createPrivateConfig();
-        if (enc == null || enc.length() == 0) {
-            return createSR(cfg, systemId, StreamBootstrapper.getInstance
-                            (null, systemId, in), forER, autoCloseInput);
-        }
-
-        /* !!! 17-Feb-2006, TSa: We don't yet know if it's xml 1.0 or 1.1;
-         *   so have to specify 1.0 (which is less restrictive WRT input
-         *   streams). Would be better to let bootstrapper deal with it
-         *   though:
-         */
-        Reader r = DefaultInputResolver.constructOptimizedReader(cfg, in, false, enc);
-        return createSR(cfg, systemId, ReaderBootstrapper.getInstance
-                        (null, systemId, r, enc), forER, autoCloseInput);
+        return createSR(cfg, systemId, StreamBootstrapper.getInstance
+                        (null, systemId, in, enc), forER, autoCloseInput);
     }
 
     protected XMLStreamReader2 createSR(ReaderConfig cfg, URL src,

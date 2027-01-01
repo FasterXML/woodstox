@@ -1,6 +1,7 @@
 package com.ctc.wstx.io;
 
 import java.io.*;
+import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 
 import javax.xml.stream.Location;
@@ -93,7 +94,9 @@ public final class StreamBootstrapper
     /**
      * Encoding explicitly specified by the caller, if any (null if none): used for
      * decoding content, regardless of encoding xml declaration (if any) specifies,
-     * unless there is a BOM, or content is detected to be UTF-16 or UTF-32.
+     * unless content is detected to be UTF-16 or UTF-32, or has a UTF-8 BOM and
+     * encoding specified is neither UTF-8 nor CESU-8. For fragments BOM of UTF-16
+     * or UTF-32 only matters if encoding specified is one of those.
      *
      * @since 7.4
      */
@@ -152,9 +155,8 @@ public final class StreamBootstrapper
     }
 
     /**
-     * @param encoding Encoding to use instead of one in xml declaration, unless
-     *   there is a BOM, or content is detected to be UTF-16 or UTF-32;
-     *   null or empty to auto-detect
+     * @param encoding Encoding to use instead of one in xml declaration, unless BOM
+     *   or auto-detection indicates a different one; null or empty to auto-detect
      *
      * @since 7.4
      */
@@ -176,9 +178,8 @@ public final class StreamBootstrapper
     }
 
     /**
-     * @param encoding Encoding to use instead of one in xml declaration, unless
-     *   there is a BOM, or content is detected to be UTF-16 or UTF-32;
-     *   null or empty to auto-detect
+     * @param encoding Encoding to use instead of one in xml declaration, unless BOM
+     *   or auto-detection indicates a different one; null or empty to auto-detect
      *
      * @since 7.4
      */
@@ -205,12 +206,20 @@ public final class StreamBootstrapper
         }
 
         resolveStreamEncoding();
+        final String explicitEnc = resolveExplicitEncoding(cfg.inputParsingModeFragment());
+        if (explicitEnc != null) {
+            resolveExplicitTranslation(explicitEnc);
+        }
 
         if (hasXmlDecl()) {
             // note: readXmlDecl will set mXml11Handling too
             readXmlDecl(mainDoc, xmlVersion);
-            if (mFoundEncoding != null && mExplicitEncoding == null) {
-                normEnc = verifyXmlEncoding(mFoundEncoding);
+            if (mFoundEncoding != null) {
+                if (mExplicitEncoding == null) {
+                    normEnc = verifyXmlEncoding(mFoundEncoding);
+                } else {
+                    warnOnMixedEncodings(cfg, mExplicitEncoding);
+                }
             }
         } else {
             // We'll actually then just inherit whatever main doc had...
@@ -220,16 +229,8 @@ public final class StreamBootstrapper
 
         // Now, have we figured out the encoding?
 
-        // (note: BOM is conclusive, as is detection of a multi-byte encoding, so
-        // explicit encoding is not used with those)
-        if (mExplicitEncoding != null && !mHadBOM && mBytesPerChar <= 1) {
-            normEnc = resolveExplicitEncoding(mExplicitEncoding);
-            // Name may specify endianness too (otherwise use what was detected)
-            if (normEnc == CharsetNames.CS_UTF32BE) {
-                mBigEndian = true;
-            } else if (normEnc == CharsetNames.CS_UTF32LE) {
-                mBigEndian = false;
-            }
+        if (explicitEnc != null) {
+            normEnc = explicitEnc;
         } else if (normEnc == null) { // not via xml declaration
             /* 21-Sep-2007, TSa: As with any non-UTF-8 encoding, declaration
              * isn't optional any more. Besides, we need that information
@@ -255,7 +256,7 @@ public final class StreamBootstrapper
                 normEnc = CharsetNames.CS_UTF8;
             }
         }
-        mInputEncoding = normEnc;
+        mInputEncoding = (explicitEnc == null) ? normEnc : mExplicitEncoding;
 
         // And then the reader. Let's figure out if we can use our own fast
         // implementations first:
@@ -316,8 +317,9 @@ public final class StreamBootstrapper
     }
     
     /**
-     * @return Encoding actually used: either one explicitly passed, or one
-     *   that was auto-detected
+     * @return Encoding actually used: name passed by the caller, if that was used (but
+     *   with byte order for "UTF-16" and "UTF-32"); otherwise one from xml declaration,
+     *   or auto-detected
      */
     @Override
     public String getInputEncoding() {
@@ -454,11 +456,9 @@ public final class StreamBootstrapper
                     mBytesPerChar = -1;
                     mEBCDIC = true;
 
-                    /* For xml declaration handling we can basically
-                     * use any of EBCDIC variants, since declaration
-                     * must not contain control or punctuation characters
-                     * that would differ
-                     */
+                    // Most EBCDIC variants only differ for characters that xml
+                    // declaration does not contain; for exceptions, see
+                    // `resolveExplicitTranslation()`
                     mSingleByteTranslation = EBCDICCodec.getCp037Mapping();
                     break bomblock;
                 }
@@ -486,22 +486,159 @@ public final class StreamBootstrapper
     }
 
     /**
-     * @return Normalized name of explicitly specified encoding
+     * Some EBCDIC variants encode letters (IBM290, for example) or quotes (IBM1026) of
+     * xml declaration differently from the others: so if it looks like we have EBCDIC,
+     * need to use explicitly specified encoding for reading the declaration.
      */
-    private static String resolveExplicitEncoding(String enc)
+    private void resolveExplicitTranslation(String explicitEnc)
+    {
+        // All variants have the same codes for "<?"
+        if ((mInputEnd - mInputPtr) < 2
+                || mByteBuffer[mInputPtr] != 0x4C || mByteBuffer[mInputPtr+1] != 0x6F) {
+            return;
+        }
+        final Charset cs = findCharset(explicitEnc);
+        if (cs == null) {
+            return;
+        }
+        final int[] codes = new int[256];
+        for (int i = 0; i < codes.length; ++i) {
+            String str = new String(new byte[] { (byte) i }, cs);
+            int c = str.isEmpty() ? 0 : str.charAt(0);
+            codes[i] = (c == 0x85) ? BaseReader.CONVERT_NEL_TO : c;
+        }
+        if (codes[0x4C] == '<') {
+            mSingleByteTranslation = codes;
+            mBytesPerChar = -1;
+        }
+    }
+
+    /**
+     * Method called after auto-detection, to figure out if explicitly specified
+     * encoding (if any) is to be used; and if so, to resolve byte order and skip
+     * BOM, in cases auto-detection does not cover.
+     *
+     * @param fragment Whether content may start with any character, and not just
+     *   '<' or white space
+     *
+     * @return Normalized name of explicitly specified encoding, if it is to be used;
+     *   null if not
+     */
+    private String resolveExplicitEncoding(boolean fragment)
+        throws IOException
+    {
+        if (mExplicitEncoding == null) {
+            return null;
+        }
+        final String enc = normalizeExplicitEncoding(mExplicitEncoding);
+        if (mBytesPerChar > 1) {
+            // BOM is conclusive, as is detection of a multi-byte encoding; except that
+            // fragments in other encodings may start with letters that look like BOM
+            if (!fragment || !mHadBOM || enc.contains("UTF-16") || enc.contains("UTF-32")) {
+                return null;
+            }
+            mInputPtr -= mBytesPerChar; // same as length of BOM
+            mInputProcessed = -mInputPtr;
+            mInputRowStart = mInputPtr;
+            mHadBOM = false;
+            mByteSizeFound = false;
+            mBytesPerChar = 1;
+            mBigEndian = true;
+        }
+        if (mHadBOM) { // UTF-8 one, but CESU-8 has the same
+            return (enc == CharsetNames.CS_UTF8 || enc.equals("CESU-8")) ? enc : null;
+        }
+        if (enc == CharsetNames.CS_UTF32BE) {
+            mBigEndian = true;
+        } else if (enc == CharsetNames.CS_UTF32LE) {
+            mBigEndian = false;
+        } else if (enc == CharsetNames.CS_UTF16) {
+            // BOM not yet handled if there is no other content
+            if (skipExplicitBOM(CharsetNames.CS_UTF16BE)) {
+                mBigEndian = true;
+            } else if (skipExplicitBOM(CharsetNames.CS_UTF16LE)) {
+                mBigEndian = false;
+            } else if (!fragment && !mByteSizeFound && mInputPtr < mInputEnd) {
+                // First character must be '<' or white space, so one of bytes is 0.
+                // Not known for fragments: default is big-endian
+                mBigEndian = (mByteBuffer[mInputPtr] == 0);
+            }
+        } else if (enc == CharsetNames.CS_UTF32) {
+            // Wrong order gives an invalid, or at least a (much) higher code point
+            if (!mByteSizeFound && (mInputEnd - mInputPtr) >= 4) {
+                int c = ByteBuffer.wrap(mByteBuffer, mInputPtr, 4).getInt();
+                mBigEndian = Integer.compareUnsigned(c, Integer.reverseBytes(c)) <= 0;
+            }
+        } else {
+            skipExplicitBOM(enc);
+        }
+        return enc;
+    }
+
+    /**
+     * Some other encodings (GB18030, for example) can have a BOM too, which
+     * auto-detection does not know about.
+     *
+     * @return True if there was a BOM
+     */
+    private boolean skipExplicitBOM(String enc)
+        throws IOException
+    {
+        // No need to check further for content that starts with an ASCII character
+        if (mInputPtr >= mInputEnd || mByteBuffer[mInputPtr] >= 0) {
+            return false;
+        }
+        final Charset cs = findCharset(enc);
+        if (cs == null || !cs.canEncode() || !cs.newEncoder().canEncode('\uFEFF')) {
+            return false;
+        }
+        final byte[] bom = "\uFEFF".getBytes(cs);
+        if (!ensureLoaded(bom.length)) {
+            return false;
+        }
+        for (int i = 0; i < bom.length; ++i) {
+            if (mByteBuffer[mInputPtr + i] != bom[i]) {
+                return false;
+            }
+        }
+        mInputPtr += bom.length;
+        mInputProcessed = -mInputPtr;
+        mInputRowStart = mInputPtr;
+        return true;
+    }
+
+    private static String normalizeExplicitEncoding(String enc)
     {
         String normEnc = CharsetNames.normalize(enc);
         // JDK knows more aliases, and the name we normalize to may not be one of them
         // ("cp1251" to "IBM1251"). But it considers some of the aliases of
         // UTF-16 to be big-endian, whereas we can detect endianness
         if (normEnc != CharsetNames.CS_UTF16) {
-            try {
-                return CharsetNames.normalize(Charset.forName(enc).name());
-            } catch (IllegalArgumentException e) { // illegal or unsupported name
-                ;
+            Charset cs = findCharset(enc);
+            if (cs != null) {
+                normEnc = CharsetNames.normalize(cs.name());
+                // May be changed to a name JDK does not know, for custom charsets
+                return cs.equals(findCharset(normEnc)) ? normEnc : cs.name();
+            }
+            // Used for unknown EBCDIC variants too: must fail, not decode incorrectly
+            if (normEnc.equals(CharsetNames.CS_EBCDIC_SUBSET)) {
+                return enc;
             }
         }
         return normEnc;
+    }
+
+    /**
+     * @return JDK charset with given name; null if name is illegal or not supported
+     *   (to be reported when constructing the Reader)
+     */
+    private static Charset findCharset(String enc)
+    {
+        try {
+            return Charset.forName(enc);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     /**
@@ -681,7 +818,7 @@ public final class StreamBootstrapper
         boolean simple = (mBytesPerChar == 1);
         boolean mb = !simple && (mBytesPerChar > 1);
 
-        while (outputPtr < outputBufferLen) {
+        while (true) {
             int c;
 
             if (simple) {
@@ -712,14 +849,14 @@ public final class StreamBootstrapper
             }
 
             if (c == quoteChar) {
-                return outputPtr;
+                // If we ran out of buffer space, let's let caller figure that out
+                return (outputPtr < outputBufferLen) ? outputPtr : -1;
             }
-            outputBuffer[outputPtr++] = (char) c;
+            // Let's just truncate longer values, but match quote
+            if (outputPtr < outputBufferLen) {
+                outputBuffer[outputPtr++] = (char) c;
+            }
         }
-
-        // If we end up this far, we ran out of buffer space... let's let
-        // caller figure that out, though
-        return -1;
     }
 
     protected boolean hasXmlDecl()
@@ -885,10 +1022,11 @@ public final class StreamBootstrapper
     protected int nextMultiByte()
         throws IOException, WstxException
     {
-        byte b = (mInputPtr < mInputEnd) ?
-            mByteBuffer[mInputPtr++] : nextByte();
-        byte b2 = (mInputPtr < mInputEnd) ?
-            mByteBuffer[mInputPtr++] : nextByte();
+        if ((mInputEnd - mInputPtr) < mBytesPerChar) {
+            loadMultiByte();
+        }
+        byte b = mByteBuffer[mInputPtr++];
+        byte b2 = mByteBuffer[mInputPtr++];
         int c;
 
         if (mBytesPerChar == 2) {
@@ -899,11 +1037,9 @@ public final class StreamBootstrapper
             }
         } else {
             // Has to be 4 bytes
-            byte b3 = (mInputPtr < mInputEnd) ?
-                mByteBuffer[mInputPtr++] : nextByte();
-            byte b4 = (mInputPtr < mInputEnd) ?
-                mByteBuffer[mInputPtr++] : nextByte();
-            
+            byte b3 = mByteBuffer[mInputPtr++];
+            byte b4 = mByteBuffer[mInputPtr++];
+
             if (mBigEndian) {
                 c = (b  << 24) | ((b2 & 0xFF) << 16)
                     | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
@@ -918,6 +1054,27 @@ public final class StreamBootstrapper
             reportNull();
         }
         return c;
+    }
+
+    /**
+     * Method for loading all bytes of the next character, retaining ones already
+     * read: character has to be contiguous in the buffer, to allow pushing it back.
+     */
+    private void loadMultiByte()
+        throws IOException, WstxException
+    {
+        if (mIn != null) { // if null, buffer is owned by the caller, and has all the content
+            final int left = mInputEnd - mInputPtr;
+            System.arraycopy(mByteBuffer, mInputPtr, mByteBuffer, 0, left);
+            mInputProcessed += mInputPtr;
+            mInputRowStart -= mInputPtr;
+            mInputPtr = 0;
+            mInputEnd = left;
+        }
+        if (!ensureLoaded(mBytesPerChar)) {
+            throw new WstxEOFException(ParsingErrorMsgs.SUFFIX_IN_XML_DECL,
+                                       getLocation());
+        }
     }
 
     protected int nextTranslated()
