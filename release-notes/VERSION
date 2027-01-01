@@ -95,7 +95,7 @@ Project: woodstox
   (also fix failure for UTF-16/UTF-32 if read ends within a character of xml declaration)
 #400: Implement new `XMLStreamWriter2.writeRaw()` overloads of `stax2-api` 4.4.0
   (allow leaving start element open)
-- Update to `oss-parent` v80 for latest Maven plug-in versions
+- Update to `oss-parent` v81 for latest Maven plug-in versions
 - Update to `stax2-api` 4.4.0 (from 4.3.1)
 
 7.3.0 (28-Sep-2026)
