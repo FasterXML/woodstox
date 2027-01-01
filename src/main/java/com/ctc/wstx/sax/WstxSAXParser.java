@@ -109,7 +109,6 @@ import org.xml.sax.ext.Locator2;
 import com.ctc.wstx.api.ReaderConfig;
 import com.ctc.wstx.dtd.DTDEventListener;
 import com.ctc.wstx.exc.WstxIOException;
-import com.ctc.wstx.io.DefaultInputResolver;
 import com.ctc.wstx.io.InputBootstrapper;
 import com.ctc.wstx.io.ReaderBootstrapper;
 import com.ctc.wstx.io.StreamBootstrapper;

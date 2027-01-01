@@ -154,7 +154,7 @@ public final class ReaderBootstrapper
                     readXmlDecl(mainDoc, xmlVersion);
                     
                     if (mFoundEncoding != null && mInputEncoding != null) {
-                        verifyXmlEncoding(cfg, mInputEncoding);
+                        warnOnMixedEncodings(cfg, mInputEncoding);
                     }
                 }
             } else {
@@ -199,12 +199,6 @@ public final class ReaderBootstrapper
     public int getInputColumn() {
         return (mInputPtr - mInputRowStart);
     }
-
-    /*
-    ////////////////////////////////////////
-    // Internal methods, parsing
-    ////////////////////////////////////////
-    */
 
     /*
     /////////////////////////////////////////////////////

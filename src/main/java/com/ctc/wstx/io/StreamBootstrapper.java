@@ -99,8 +99,6 @@ public final class StreamBootstrapper
      */
     private final String mExplicitEncoding;
 
-    private final static byte EBCDIC_LT = 0x4C;
-
     /**
      * For single-byte non-ascii-compatible encodings (ok ok, really
      * just EBCDIC), we'll have to use a lookup table.
@@ -207,7 +205,7 @@ public final class StreamBootstrapper
         }
 
         resolveStreamEncoding();
-        if (mExplicitEncoding != null && !mByteSizeFound) {
+        if (mExplicitEncoding != null && (mEBCDIC || !mByteSizeFound)) {
             resolveExplicitTranslation();
         }
 
@@ -218,7 +216,7 @@ public final class StreamBootstrapper
                 if (mExplicitEncoding == null) {
                     normEnc = verifyXmlEncoding(mFoundEncoding);
                 } else {
-                    verifyXmlEncoding(cfg, mExplicitEncoding);
+                    warnOnMixedEncodings(cfg, mExplicitEncoding);
                 }
             }
         } else {
@@ -463,11 +461,9 @@ public final class StreamBootstrapper
                     mBytesPerChar = -1;
                     mEBCDIC = true;
 
-                    /* For xml declaration handling we can basically
-                     * use any of EBCDIC variants, since declaration
-                     * must not contain control or punctuation characters
-                     * that would differ
-                     */
+                    // Most EBCDIC variants only differ for characters that xml
+                    // declaration does not contain; for exceptions, see
+                    // `resolveExplicitTranslation()`
                     mSingleByteTranslation = EBCDICCodec.getCp037Mapping();
                     break bomblock;
                 }
@@ -495,14 +491,15 @@ public final class StreamBootstrapper
     }
 
     /**
-     * Some EBCDIC variants (IBM290, for example) encode letters of xml declaration
-     * differently from the others, and are not detected: if it looks like we have one
-     * of those, need to use explicitly specified encoding for reading the declaration.
+     * Some EBCDIC variants encode letters (IBM290, for example) or quotes (IBM1026) of
+     * xml declaration differently from the others: so if it looks like we have EBCDIC,
+     * need to use explicitly specified encoding for reading the declaration.
      */
     private void resolveExplicitTranslation()
     {
-        // All variants have the same code for '<'
-        if (mInputPtr >= mInputEnd || mByteBuffer[mInputPtr] != EBCDIC_LT) {
+        // All variants have the same codes for "<?"
+        if ((mInputEnd - mInputPtr) < 2
+                || mByteBuffer[mInputPtr] != 0x4C || mByteBuffer[mInputPtr+1] != 0x6F) {
             return;
         }
         final Charset cs;
@@ -514,9 +511,10 @@ public final class StreamBootstrapper
         final int[] codes = new int[256];
         for (int i = 0; i < codes.length; ++i) {
             String str = new String(new byte[] { (byte) i }, cs);
-            codes[i] = str.isEmpty() ? 0 : str.charAt(0);
+            int c = str.isEmpty() ? 0 : str.charAt(0);
+            codes[i] = (c == 0x85) ? BaseReader.CONVERT_NEL_TO : c;
         }
-        if (codes[EBCDIC_LT] == '<') {
+        if (codes[0x4C] == '<') {
             mSingleByteTranslation = codes;
             mBytesPerChar = -1;
         }

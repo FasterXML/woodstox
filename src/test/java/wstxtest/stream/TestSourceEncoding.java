@@ -38,7 +38,7 @@ public class TestSourceEncoding extends BaseWstxTest
     private final static String TEXT = "caf\u00e9";
 
     @Test
-    public void testSAXSourceWithStream() throws Exception
+    public void testExplicitEncoding() throws Exception
     {
         verifyText(doc(), ENC);
     }
@@ -186,10 +186,11 @@ public class TestSourceEncoding extends BaseWstxTest
     @Test
     public void testEBCDIC() throws Exception
     {
-        for (String enc : new String[] { "IBM037", "IBM1047", "IBM290", "x-IBM930" }) {
+        for (String enc : new String[] { "IBM037", "IBM1047", "IBM1026", "IBM290", "x-IBM930" }) {
             if (Charset.isSupported(enc)) { // optional for JDKs
                 for (String decl : new String[] { "", "<?xml version='1.0'?>",
-                        "<?xml version='1.0' encoding='"+enc+"'?>\n" }) {
+                        "<?xml version='1.0' encoding='"+enc+"'?>\n",
+                        "<?xml version=\"1.0\" encoding=\""+enc+"\"?>" }) {
                     verifyText("abc", (decl+"<root>abc</root>").getBytes(enc), enc);
                 }
             }
@@ -252,19 +253,24 @@ public class TestSourceEncoding extends BaseWstxTest
         };
     }
 
-    private static Source saxSource(byte[] doc, String enc)
+    private static InputSource inputSource(byte[] doc, String enc)
     {
         InputSource src = new InputSource(new ByteArrayInputStream(doc));
         src.setEncoding(enc);
-        return new SAXSource(src);
+        return src;
     }
 
-    // Verifies all ways to pass bytes with explicit encoding
+    private static Source saxSource(byte[] doc, String enc)
+    {
+        return new SAXSource(inputSource(doc, enc));
+    }
+
     private void verifyText(byte[] doc, String enc) throws Exception
     {
         verifyText(TEXT, doc, enc);
     }
 
+    // Verifies reading via `Source`, `InputStream` and SAX
     private void verifyText(String expText, byte[] doc, String enc) throws Exception
     {
         verifyText(expText, saxSource(doc, enc));
@@ -272,9 +278,7 @@ public class TestSourceEncoding extends BaseWstxTest
                 new ByteArrayInputStream(doc), enc));
 
         final StringBuilder sb = new StringBuilder();
-        InputSource src = new InputSource(new ByteArrayInputStream(doc));
-        src.setEncoding(enc);
-        new WstxSAXParserFactory().newSAXParser().parse(src, new DefaultHandler() {
+        new WstxSAXParserFactory().newSAXParser().parse(inputSource(doc, enc), new DefaultHandler() {
             @Override
             public void characters(char[] ch, int start, int length) {
                 sb.append(ch, start, length);

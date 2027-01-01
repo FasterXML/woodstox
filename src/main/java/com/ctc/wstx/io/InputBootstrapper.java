@@ -508,7 +508,7 @@ public abstract class InputBootstrapper
      * Method called to report a warning if encoding from xml declaration differs
      * from the one application passed.
      */
-    protected void verifyXmlEncoding(ReaderConfig cfg, String inputEnc)
+    protected void warnOnMixedEncodings(ReaderConfig cfg, String inputEnc)
         throws XMLStreamException
     {
         // Close enough?
