@@ -95,7 +95,8 @@ public final class StreamBootstrapper
      * Encoding explicitly specified by the caller, if any (null if none): used for
      * decoding content, regardless of encoding xml declaration (if any) specifies,
      * unless content is detected to be UTF-16 or UTF-32, or has a UTF-8 BOM and
-     * encoding specified is neither UTF-8 nor CESU-8.
+     * encoding specified is neither UTF-8 nor CESU-8. For fragments BOM of UTF-16
+     * or UTF-32 only matters if encoding specified is one of those.
      *
      * @since 7.4
      */
@@ -205,7 +206,7 @@ public final class StreamBootstrapper
         }
 
         resolveStreamEncoding();
-        final String explicitEnc = resolveExplicitEncoding();
+        final String explicitEnc = resolveExplicitEncoding(cfg.inputParsingModeFragment());
         if (explicitEnc != null) {
             resolveExplicitTranslation(explicitEnc);
         }
@@ -517,17 +518,33 @@ public final class StreamBootstrapper
      * encoding (if any) is to be used; and if so, to resolve byte order and skip
      * BOM, in cases auto-detection does not cover.
      *
+     * @param fragment Whether content may start with any character, and not just
+     *   '<' or white space
+     *
      * @return Normalized name of explicitly specified encoding, if it is to be used;
      *   null if not
      */
-    private String resolveExplicitEncoding()
+    private String resolveExplicitEncoding(boolean fragment)
         throws IOException
     {
-        // BOM is conclusive, as is detection of a multi-byte encoding
-        if (mExplicitEncoding == null || mBytesPerChar > 1) {
+        if (mExplicitEncoding == null) {
             return null;
         }
         final String enc = normalizeExplicitEncoding(mExplicitEncoding);
+        if (mBytesPerChar > 1) {
+            // BOM is conclusive, as is detection of a multi-byte encoding; except that
+            // fragments in other encodings may start with letters that look like BOM
+            if (!fragment || !mHadBOM || enc.contains("UTF-16") || enc.contains("UTF-32")) {
+                return null;
+            }
+            mInputPtr -= mBytesPerChar; // same as length of BOM
+            mInputProcessed = -mInputPtr;
+            mInputRowStart = mInputPtr;
+            mHadBOM = false;
+            mByteSizeFound = false;
+            mBytesPerChar = 1;
+            mBigEndian = true;
+        }
         if (mHadBOM) { // UTF-8 one, but CESU-8 has the same
             return (enc == CharsetNames.CS_UTF8 || enc.equals("CESU-8")) ? enc : null;
         }
@@ -536,11 +553,15 @@ public final class StreamBootstrapper
         } else if (enc == CharsetNames.CS_UTF32LE) {
             mBigEndian = false;
         } else if (enc == CharsetNames.CS_UTF16) {
-            // Documents start with '<' or white space; but fragments may start with any
-            // character, and order is not known for most: default is big-endian
-            if (!mByteSizeFound && (mInputEnd - mInputPtr) >= 2) {
-                mBigEndian = (mByteBuffer[mInputPtr+1] != 0)
-                    || "< \t\r\n".indexOf(mByteBuffer[mInputPtr]) < 0;
+            // BOM not yet handled if there is no other content
+            if (skipExplicitBOM(CharsetNames.CS_UTF16BE)) {
+                mBigEndian = true;
+            } else if (skipExplicitBOM(CharsetNames.CS_UTF16LE)) {
+                mBigEndian = false;
+            } else if (!fragment && !mByteSizeFound && mInputPtr < mInputEnd) {
+                // First character must be '<' or white space, so one of bytes is 0.
+                // Not known for fragments: default is big-endian
+                mBigEndian = (mByteBuffer[mInputPtr] == 0);
             }
         } else if (enc == CharsetNames.CS_UTF32) {
             // Wrong order gives an invalid, or at least a (much) higher code point
@@ -557,30 +578,33 @@ public final class StreamBootstrapper
     /**
      * Some other encodings (GB18030, for example) can have a BOM too, which
      * auto-detection does not know about.
+     *
+     * @return True if there was a BOM
      */
-    private void skipExplicitBOM(String enc)
+    private boolean skipExplicitBOM(String enc)
         throws IOException
     {
         // No need to check further for content that starts with an ASCII character
         if (mInputPtr >= mInputEnd || mByteBuffer[mInputPtr] >= 0) {
-            return;
+            return false;
         }
         final Charset cs = findCharset(enc);
         if (cs == null || !cs.canEncode() || !cs.newEncoder().canEncode('\uFEFF')) {
-            return;
+            return false;
         }
         final byte[] bom = "\uFEFF".getBytes(cs);
         if (!ensureLoaded(bom.length)) {
-            return;
+            return false;
         }
         for (int i = 0; i < bom.length; ++i) {
             if (mByteBuffer[mInputPtr + i] != bom[i]) {
-                return;
+                return false;
             }
         }
         mInputPtr += bom.length;
         mInputProcessed = -mInputPtr;
         mInputRowStart = mInputPtr;
+        return true;
     }
 
     private static String normalizeExplicitEncoding(String enc)

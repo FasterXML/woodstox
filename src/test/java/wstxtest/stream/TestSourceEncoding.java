@@ -191,12 +191,12 @@ public class TestSourceEncoding extends BaseWstxTest
     public void testByteOrderDetectionFragment() throws Exception
     {
         for (String text : new String[] { "abc", "\u043f\u0440\u0438", "\u4e00\u4e8c", "\u0100",
-                "\uD83D\uDE00" }) {
+                "\uD83D\uDE00", "\u2000ab", "\u0900" }) {
             for (String enc : new String[] { "UTF-16", "UTF-32" }) {
                 for (String order : new String[] { "BE", "LE" }) {
                     byte[] doc = (text+"<root/>").getBytes(enc+order);
                     verifyFragment(text, doc, enc+order);
-                    // Order not detectable for UTF-16 text: defaults to big-endian
+                    // Order of UTF-16 not detected without BOM: defaults to big-endian
                     if (!(enc+order).equals("UTF-16LE")) {
                         verifyFragment(text, doc, enc);
                     }
@@ -205,12 +205,42 @@ public class TestSourceEncoding extends BaseWstxTest
         }
     }
 
-    private void verifyFragment(String expText, byte[] doc, String enc) throws Exception
+    // Letters of single-byte encodings may look like BOM of UTF-16
+    @Test
+    public void testNonBOMFragment() throws Exception
+    {
+        for (String text : new String[] { "\u044e\u044f\u0431\u0430", "\u044f\u044e" }) {
+            verifyFragment(text, (text+"<root/>").getBytes("windows-1251"), "windows-1251");
+        }
+        for (String order : new String[] { "BE", "LE" }) { // but these do have one
+            verifyFragment(TEXT, ("\uFEFF"+TEXT+"<root/>").getBytes("UTF-16"+order), "UTF-16");
+        }
+    }
+
+    @Test
+    public void testOnlyBOMFragment() throws Exception
+    {
+        for (String enc : new String[] { "UTF-8", "UTF-16", "UTF-32" }) {
+            for (String order : new String[] { "BE", "LE" }) {
+                byte[] doc = "\uFEFF".getBytes(enc.equals("UTF-8") ? enc : enc+order);
+                XMLStreamReader sr = fragmentReader(doc, enc);
+                assertTokenType(END_DOCUMENT, sr.next());
+                sr.close();
+            }
+        }
+    }
+
+    private XMLStreamReader fragmentReader(byte[] doc, String enc) throws Exception
     {
         javax.xml.stream.XMLInputFactory f = getNewInputFactory();
         f.setProperty(com.ctc.wstx.api.WstxInputProperties.P_INPUT_PARSING_MODE,
                 com.ctc.wstx.api.WstxInputProperties.PARSING_MODE_FRAGMENT);
-        XMLStreamReader sr = f.createXMLStreamReader(new ByteArrayInputStream(doc), enc);
+        return f.createXMLStreamReader(new ByteArrayInputStream(doc), enc);
+    }
+
+    private void verifyFragment(String expText, byte[] doc, String enc) throws Exception
+    {
+        XMLStreamReader sr = fragmentReader(doc, enc);
         assertTokenType(CHARACTERS, sr.next());
         assertEquals(expText, getAndVerifyText(sr));
         assertTokenType(START_ELEMENT, sr.next());
