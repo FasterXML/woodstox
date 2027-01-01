@@ -205,7 +205,7 @@ public final class StreamBootstrapper
         }
 
         resolveStreamEncoding();
-        if (mExplicitEncoding != null && (mEBCDIC || !mByteSizeFound)) {
+        if (mExplicitEncoding != null && !mHadBOM) {
             resolveExplicitTranslation();
         }
 
