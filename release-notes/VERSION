@@ -86,7 +86,7 @@ Project: woodstox
 #392: Make `WstxSAXParserFactory` honor `setNamespaceAware()`: was ignored, so parsers
   were always namespace-aware unless matching SAX feature was set
 #394: Retain public id of `SAXSource`, and of any `Source` with only a system id, in `Location`s
-- Use encoding explicitly set for `SAXSource` or `Stax2Source` when reading bytes: was ignored
+#395: Use encoding explicitly set for `SAXSource` or `Stax2Source` when reading bytes: was ignored
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.3 (from 4.3.1)
 
