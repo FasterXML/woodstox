@@ -298,22 +298,21 @@ public class TestStreamWriter
     {
         // null -> char-backed writer; others byte-backed
         for (String enc : new String[] { null, "UTF-8", "ISO-8859-1", "US-ASCII" }) {
-            for (int i = 0; i < 3; ++i) {
+            for (int mode = 0; mode < 3; ++mode) {
+                final String nsDecl = (mode == 0) ? "" : " xmlns:p=\"urn:p\"";
                 for (int method = 0; method < 3; ++method) {
-                    final String desc = "encoding="+enc+", mode="+i+", method="+method;
+                    final String desc = "encoding="+enc+", mode="+mode+", method="+method;
 
                     // Start element left open: can still add namespaces, attributes
-                    _testRaw(desc, enc, i, method, false, false,
-                            (i == 0) ? "<root><test\n a='1'\n b=\"2\">x</test></root>"
-                                : "<root><test\n a='1' xmlns:p=\"urn:p\"\n b=\"2\">x</test></root>");
-                    _testRaw(desc, enc, i, method, true, false,
-                            (i == 0) ? "<root><test\n a='1'\n b=\"2\"/>x</root>"
-                                : "<root><test\n a='1' xmlns:p=\"urn:p\"\n b=\"2\"/>x</root>");
+                    _testRaw(desc, enc, mode, method, false, false,
+                            "<root><test\n a='1'"+nsDecl+"\n b=\"2\">x</test></root>");
+                    _testRaw(desc, enc, mode, method, true, false,
+                            "<root><test\n a='1'"+nsDecl+"\n b=\"2\"/>x</root>");
 
                     // Start element closed, same as with older methods
-                    _testRaw(desc, enc, i, method, false, true,
+                    _testRaw(desc, enc, mode, method, false, true,
                             "<root><test>\n a='1'x</test></root>");
-                    _testRaw(desc, enc, i, method, true, true,
+                    _testRaw(desc, enc, mode, method, true, true,
                             "<root><test/>\n a='1'x</root>");
                 }
             }
@@ -344,7 +343,7 @@ public class TestStreamWriter
             _writeRaw(w, method, "\n", false);
             w.writeAttribute("b", "2");
         }
-        w.writeCharacters("");
+        w.writeCharacters(""); // closes start element, if still open
         // No start element open: flag has no effect
         _writeRaw(w, method, "x", closeOpenStart);
         if (!emptyElement) {

@@ -1186,15 +1186,7 @@ public abstract class BaseStreamWriter
     public void writeRaw(String text, boolean closeOpenStart)
         throws XMLStreamException
     {
-        mAnyOutput = true;
-        if (closeOpenStart && mStartElementOpen) {
-            closeStartElement(mEmptyElement);
-        }
-        try {
-            mWriter.writeRaw(text, 0, text.length());
-        } catch (IOException ioe) {
-            throw new WstxIOException(ioe);
-        }
+        writeRaw(text, 0, text.length(), closeOpenStart);
     }
 
     @Override // since 7.4
