@@ -88,6 +88,8 @@ Project: woodstox
 #394: Retain public id of `SAXSource`, and of any `Source` with only a system id, in `Location`s
 #395: Use encoding explicitly set for `SAXSource` or `Stax2Source` when reading bytes: was ignored
   (also fix BOM detection for `Stax2ByteArraySource` with non-zero offset)
+- Improve decoding of byte streams with explicit encoding, via `createXMLStreamReader(InputStream, String)`
+  and SAX: detect byte order, handle XML 1.1 linefeeds, BOM of short documents
 - Update to `oss-parent` v80 for latest Maven plug-in versions
 - Update to `stax2-api` 4.3.3 (from 4.3.1)
 

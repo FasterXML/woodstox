@@ -16,20 +16,14 @@
 package com.ctc.wstx.io;
 
 import java.io.*;
-import java.text.MessageFormat;
 
 import javax.xml.stream.Location;
-import javax.xml.stream.XMLReporter;
 import javax.xml.stream.XMLStreamException;
 
-import org.codehaus.stax2.validation.XMLValidationProblem;
-
 import com.ctc.wstx.api.ReaderConfig;
-import com.ctc.wstx.cfg.ErrorConsts;
 import com.ctc.wstx.cfg.ParsingErrorMsgs;
 import com.ctc.wstx.cfg.XmlConsts;
 import com.ctc.wstx.exc.*;
-import com.ctc.wstx.util.StringUtil;
 
 /**
  * Input bootstrap class used when input comes from a Reader; in this case,
@@ -160,7 +154,7 @@ public final class ReaderBootstrapper
                     readXmlDecl(mainDoc, xmlVersion);
                     
                     if (mFoundEncoding != null && mInputEncoding != null) {
-                        verifyXmlEncoding(cfg);
+                        verifyXmlEncoding(cfg, mInputEncoding);
                     }
                 }
             } else {
@@ -211,36 +205,6 @@ public final class ReaderBootstrapper
     // Internal methods, parsing
     ////////////////////////////////////////
     */
-
-    protected void verifyXmlEncoding(ReaderConfig cfg)
-        throws XMLStreamException
-    {
-        String inputEnc = mInputEncoding;
-
-        // Close enough?
-        if (StringUtil.equalEncodings(inputEnc, mFoundEncoding)) {
-            return;
-        }
-
-        /* Ok, maybe the difference is just with endianness indicator?
-         * (UTF-16BE vs. UTF-16)?
-         */
-        // !!! TBI
-
-        XMLReporter rep = cfg.getXMLReporter();
-        if (rep != null) {
-            Location loc = getLocation();
-            String msg = MessageFormat.format(ErrorConsts.W_MIXED_ENCODINGS,
-                                              new Object[] { mFoundEncoding,
-                                                             inputEnc });
-            String type = ErrorConsts.WT_XML_DECL;
-            /* 30-May-2008, tatus: Should wrap all the info as XMValidationProblem
-             *    since that's Woodstox' contract wrt. relatedInformation field.
-             */
-            XMLValidationProblem prob = new XMLValidationProblem(loc, msg, XMLValidationProblem.SEVERITY_WARNING, type);
-            rep.report(msg, type, prob, loc);
-        }
-    }
 
     /*
     /////////////////////////////////////////////////////

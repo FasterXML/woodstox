@@ -3,10 +3,14 @@ package wstxtest.stream;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.Reader;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
+import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.transform.Source;
@@ -17,11 +21,15 @@ import org.codehaus.stax2.io.Stax2ByteArraySource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.xml.sax.InputSource;
+import org.xml.sax.helpers.DefaultHandler;
+
+import com.ctc.wstx.sax.WstxSAXParserFactory;
 
 import wstxtest.BaseWstxTest;
 
 /**
- * Tests to verify that encoding explicitly specified for a {@link Source} is used
+ * Tests to verify that encoding explicitly specified for a {@link Source}, for
+ * {@link InputSource} (SAX), or along with a stream, is used
  * for decoding bytes.
  */
 public class TestSourceEncoding extends BaseWstxTest
@@ -32,7 +40,7 @@ public class TestSourceEncoding extends BaseWstxTest
     @Test
     public void testSAXSourceWithStream() throws Exception
     {
-        verifyText(saxSource(doc(), ENC));
+        verifyText(doc(), ENC);
     }
 
     @Test
@@ -72,7 +80,26 @@ public class TestSourceEncoding extends BaseWstxTest
     {
         byte[] doc = ("<?xml version='1.0' encoding='UTF-8'?><root>"+TEXT+"</root>")
                 .getBytes(StandardCharsets.ISO_8859_1);
-        verifyText(saxSource(doc, ENC));
+        verifyText(doc, ENC);
+    }
+
+    // Conflict must be reported as a warning
+    @Test
+    public void testConflictingDeclarationWarning() throws Exception
+    {
+        byte[] doc = ("<?xml version='1.0' encoding='UTF-8'?><root>"+TEXT+"</root>")
+                .getBytes(StandardCharsets.ISO_8859_1);
+        for (String enc : new String[] { ENC, "UTF-8" }) {
+            final List<String> warnings = new ArrayList<>();
+            XMLInputFactory f = getNewInputFactory();
+            f.setXMLReporter((msg, type, info, loc) -> warnings.add(msg));
+            f.createXMLStreamReader(new ByteArrayInputStream(doc), enc).close();
+            f.createXMLStreamReader(saxSource(doc, enc)).close();
+            assertEquals(ENC.equals(enc) ? 2 : 0, warnings.size());
+            for (String msg : warnings) {
+                assertTrue(msg, msg.startsWith("Inconsistent text encoding"));
+            }
+        }
     }
 
     // Documents too short to have xml declaration
@@ -80,7 +107,7 @@ public class TestSourceEncoding extends BaseWstxTest
     public void testByteOrderMarkShortDoc() throws Exception
     {
         for (String enc : new String[] { "UTF-8", "UTF-16BE", "UTF-16LE" }) {
-            verifyText("", saxSource("\uFEFF<a/>".getBytes(enc), enc));
+            verifyText("", "\uFEFF<a/>".getBytes(enc), enc);
         }
     }
 
@@ -91,7 +118,7 @@ public class TestSourceEncoding extends BaseWstxTest
         for (String actual : new String[] { "UTF-8", "UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE" }) {
             for (String enc : new String[] { ENC, "windows-1252", "UTF-8", "UTF-16BE", "UTF-16LE", "UTF-32" }) {
                 for (String decl : new String[] { "", "<?xml version='1.0' encoding='"+ENC+"'?>" }) {
-                    verifyText(saxSource(("\uFEFF"+decl+"<root>"+TEXT+"</root>").getBytes(actual), enc));
+                    verifyText(("\uFEFF"+decl+"<root>"+TEXT+"</root>").getBytes(actual), enc);
                 }
             }
         }
@@ -104,8 +131,8 @@ public class TestSourceEncoding extends BaseWstxTest
         for (String actual : new String[] { "UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE" }) {
             for (String enc : new String[] { ENC, "UTF-8", "UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE" }) {
                 for (String decl : new String[] { "", " encoding='"+actual+"'" }) {
-                    verifyText(saxSource(("<?xml version='1.0'"+decl+"?><root>"+TEXT+"</root>")
-                            .getBytes(actual), enc));
+                    verifyText(("<?xml version='1.0'"+decl+"?><root>"+TEXT+"</root>")
+                            .getBytes(actual), enc);
                 }
             }
         }
@@ -135,12 +162,12 @@ public class TestSourceEncoding extends BaseWstxTest
             for (String enc : new String[] { "UTF-16", "UTF-32", "UCS-2", "UCS-4", "unicode" }) {
                 String actual = (enc.contains("32") || enc.contains("4") ? "UTF-32" : "UTF-16") + order;
                 String doc = "<?xml version='1.0'?><root>"+TEXT+"</root>";
-                verifyText(saxSource(doc.getBytes(actual), enc));
-                verifyText(saxSource(("\uFEFF"+doc).getBytes(actual), enc));
+                verifyText(doc.getBytes(actual), enc);
+                verifyText(("\uFEFF"+doc).getBytes(actual), enc);
             }
             // and when it can not be detected, one specified must be used
             for (String enc : new String[] { "UTF-16", "UTF-32" }) {
-                verifyText(saxSource(("\n<root>"+TEXT+"</root>").getBytes(enc+order), enc+order));
+                verifyText(("\n<root>"+TEXT+"</root>").getBytes(enc+order), enc+order);
             }
         }
     }
@@ -149,10 +176,24 @@ public class TestSourceEncoding extends BaseWstxTest
     @Test
     public void testEncodingAliases() throws Exception
     {
-        verifyText(saxSource(doc(), "latin1"));
-        verifyText(saxSource(doc(), "cp1252"));
+        verifyText(doc(), "latin1");
+        verifyText(doc(), "cp1252");
         final String text = "\u043F\u0440\u0438";
-        verifyText(text, saxSource(("<root>"+text+"</root>").getBytes("windows-1251"), "cp1251"));
+        verifyText(text, ("<root>"+text+"</root>").getBytes("windows-1251"), "cp1251");
+    }
+
+    // Not all EBCDIC variants can be detected from xml declaration
+    @Test
+    public void testEBCDIC() throws Exception
+    {
+        for (String enc : new String[] { "IBM037", "IBM1047", "IBM290", "x-IBM930" }) {
+            if (Charset.isSupported(enc)) { // optional for JDKs
+                for (String decl : new String[] { "", "<?xml version='1.0'?>",
+                        "<?xml version='1.0' encoding='"+enc+"'?>\n" }) {
+                    verifyText("abc", (decl+"<root>abc</root>").getBytes(enc), enc);
+                }
+            }
+        }
     }
 
     // XML 1.1 linefeeds must be normalized as without explicit encoding
@@ -161,7 +202,7 @@ public class TestSourceEncoding extends BaseWstxTest
     {
         byte[] doc = "<?xml version='1.1'?><root>a\u0085b\u2028c</root>".getBytes(StandardCharsets.UTF_8);
         for (String enc : new String[] { null, "UTF-8" }) {
-            verifyText("a\nb\nc", saxSource(doc, enc));
+            verifyText("a\nb\nc", doc, enc);
         }
     }
 
@@ -188,7 +229,7 @@ public class TestSourceEncoding extends BaseWstxTest
         byte[] doc = ("<?xml version='1.0' encoding='"+ENC+"'?><root>"+TEXT+"</root>")
                 .getBytes(StandardCharsets.ISO_8859_1);
         for (String enc : new String[] { null, "" }) {
-            verifyText(saxSource(doc, enc));
+            verifyText(doc, enc);
             Stax2ByteArraySource src = new Stax2ByteArraySource(doc, 0, doc.length);
             src.setEncoding(enc);
             verifyText(src);
@@ -218,6 +259,30 @@ public class TestSourceEncoding extends BaseWstxTest
         return new SAXSource(src);
     }
 
+    // Verifies all ways to pass bytes with explicit encoding
+    private void verifyText(byte[] doc, String enc) throws Exception
+    {
+        verifyText(TEXT, doc, enc);
+    }
+
+    private void verifyText(String expText, byte[] doc, String enc) throws Exception
+    {
+        verifyText(expText, saxSource(doc, enc));
+        verifyText(expText, getNewInputFactory().createXMLStreamReader(
+                new ByteArrayInputStream(doc), enc));
+
+        final StringBuilder sb = new StringBuilder();
+        InputSource src = new InputSource(new ByteArrayInputStream(doc));
+        src.setEncoding(enc);
+        new WstxSAXParserFactory().newSAXParser().parse(src, new DefaultHandler() {
+            @Override
+            public void characters(char[] ch, int start, int length) {
+                sb.append(ch, start, length);
+            }
+        });
+        assertEquals(expText, sb.toString());
+    }
+
     private void verifyText(Source src) throws Exception
     {
         verifyText(TEXT, src);
@@ -225,7 +290,11 @@ public class TestSourceEncoding extends BaseWstxTest
 
     private void verifyText(String expText, Source src) throws Exception
     {
-        XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(src);
+        verifyText(expText, getNewInputFactory().createXMLStreamReader(src));
+    }
+
+    private void verifyText(String expText, XMLStreamReader sr) throws Exception
+    {
         assertTokenType(START_ELEMENT, sr.next());
         assertEquals(expText, sr.getElementText());
         sr.close();

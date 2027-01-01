@@ -99,6 +99,8 @@ public final class StreamBootstrapper
      */
     private final String mExplicitEncoding;
 
+    private final static byte EBCDIC_LT = 0x4C;
+
     /**
      * For single-byte non-ascii-compatible encodings (ok ok, really
      * just EBCDIC), we'll have to use a lookup table.
@@ -205,12 +207,19 @@ public final class StreamBootstrapper
         }
 
         resolveStreamEncoding();
+        if (mExplicitEncoding != null && !mByteSizeFound) {
+            resolveExplicitTranslation();
+        }
 
         if (hasXmlDecl()) {
             // note: readXmlDecl will set mXml11Handling too
             readXmlDecl(mainDoc, xmlVersion);
-            if (mFoundEncoding != null && mExplicitEncoding == null) {
-                normEnc = verifyXmlEncoding(mFoundEncoding);
+            if (mFoundEncoding != null) {
+                if (mExplicitEncoding == null) {
+                    normEnc = verifyXmlEncoding(mFoundEncoding);
+                } else {
+                    verifyXmlEncoding(cfg, mExplicitEncoding);
+                }
             }
         } else {
             // We'll actually then just inherit whatever main doc had...
@@ -482,6 +491,34 @@ public final class StreamBootstrapper
         if (!mByteSizeFound) {
             mBytesPerChar = 1;
             mBigEndian = true; // doesn't matter
+        }
+    }
+
+    /**
+     * Some EBCDIC variants (IBM290, for example) encode letters of xml declaration
+     * differently from the others, and are not detected: if it looks like we have one
+     * of those, need to use explicitly specified encoding for reading the declaration.
+     */
+    private void resolveExplicitTranslation()
+    {
+        // All variants have the same code for '<'
+        if (mInputPtr >= mInputEnd || mByteBuffer[mInputPtr] != EBCDIC_LT) {
+            return;
+        }
+        final Charset cs;
+        try {
+            cs = Charset.forName(resolveExplicitEncoding(mExplicitEncoding));
+        } catch (IllegalArgumentException e) { // reported later on
+            return;
+        }
+        final int[] codes = new int[256];
+        for (int i = 0; i < codes.length; ++i) {
+            String str = new String(new byte[] { (byte) i }, cs);
+            codes[i] = str.isEmpty() ? 0 : str.charAt(0);
+        }
+        if (codes[EBCDIC_LT] == '<') {
+            mSingleByteTranslation = codes;
+            mBytesPerChar = -1;
         }
     }
 

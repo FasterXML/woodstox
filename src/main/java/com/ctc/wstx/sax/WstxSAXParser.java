@@ -615,20 +615,15 @@ public class WstxSAXParser
             String inputEnc = input.getEncoding();
             String publicId = input.getPublicId();
 
-            // Got an InputStream and encoding? Can create a Reader:
-            if (r == null && (inputEnc != null && inputEnc.length() > 0)) {
-                r = DefaultInputResolver.constructOptimizedReader(cfg, is, false, inputEnc);
-            }
             InputBootstrapper bs;
             SystemId systemId = SystemId.construct(sysIdStr, srcUrl);
             if (r != null) {
                 bs = ReaderBootstrapper.getInstance(publicId, systemId, r, inputEnc);
-                // false -> not for event reader; false -> no auto-closing
-                mScanner = (BasicStreamReader) mStaxFactory.createSR(cfg, systemId, bs, false, false);
             } else {
-                bs = StreamBootstrapper.getInstance(publicId, systemId, is);
-                mScanner = (BasicStreamReader) mStaxFactory.createSR(cfg, systemId, bs, false, false);
+                bs = StreamBootstrapper.getInstance(publicId, systemId, is, inputEnc);
             }
+            // false -> not for event reader; false -> no auto-closing
+            mScanner = (BasicStreamReader) mStaxFactory.createSR(cfg, systemId, bs, false, false);
 
             // Need to get xml declaration stuff out now:
             {
