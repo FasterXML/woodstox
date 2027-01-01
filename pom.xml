@@ -73,8 +73,8 @@ SAX2 and Stax2 APIs
           <!-- 13-Mar-2019, tatu: Upgraded to 4.2 (for Woodstox 5.3) get JDK 9 module-info -->
           <!-- 31-Mar-2026, tatu: Upgraded to 4.3 (for Woodstox 7.2); minor fixes -->
           <!-- 27-Sep-2026, tatu: Upgraded to 4.3.1 (for Woodstox 7.3); minor fixes -->
-          <!-- 30-Dec-2026, tatu: Upgraded to 4.3.3 (for Woodstox 7.4); minor fixes -->
-          <version>4.3.3</version>
+          <!-- 01-Jan-2027, tatu: Upgraded to 4.4.0 (for Woodstox 7.4); fixes, writeRaw() overloads -->
+          <version>4.4.0</version>
 	  <exclusions>
             <exclusion>
               <groupId>javax.xml.stream</groupId>

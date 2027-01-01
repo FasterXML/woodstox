@@ -92,7 +92,7 @@ Project: woodstox
   and SAX: detect byte order, handle XML 1.1 linefeeds, BOM of short documents
   (also fix failure for UTF-16/UTF-32 if read ends within a character of xml declaration)
 - Update to `oss-parent` v80 for latest Maven plug-in versions
-- Update to `stax2-api` 4.3.3 (from 4.3.1)
+- Update to `stax2-api` 4.4.0 (from 4.3.1)
 
 7.3.0 (28-Sep-2026)
 
