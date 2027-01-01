@@ -718,6 +718,9 @@ public final class BufferingXmlWriter
         if (systemId != null) {
             final char q = quoteCharForSystemId(systemId);
             if (publicId != null) {
+                if (mCheckContent) {
+                    verifyPublicId(publicId);
+                }
                 fastWriteRaw(" PUBLIC \"");
                 fastWriteRaw(publicId);
                 fastWriteRaw("\" ");

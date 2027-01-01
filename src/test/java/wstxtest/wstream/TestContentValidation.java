@@ -611,6 +611,151 @@ public class TestContentValidation
         }
     }
 
+    /**
+     * Encoding pseudo-attribute of the xml declaration is written as is,
+     * within quotes, so it has to be a legal {@code EncName}: otherwise
+     * a quote in it ends the value and the rest is taken as part of the
+     * declaration.
+     */
+    @Test
+    public void testXmlDeclEncodingChecking()
+        throws Exception
+    {
+        final String[] invalid = new String[] {
+            "x' y='z", "UTF-8\" standalone=\"yes", "UTF-8'?><!--", "UTF 8", "8859_1"
+        };
+        for (int i = 0; i <= 2; ++i) {
+            XMLOutputFactory2 f = getFactory(i, true, false);
+            for (int enc = 0; enc <= 3; ++enc) {
+                for (String encName : invalid) {
+                    XMLStreamWriter2 sw = createWriter(f, enc, null);
+                    try {
+                        sw.writeStartDocument(encName, "1.0");
+                        fail("Expected an XMLStreamException for encoding '"+encName
+                                +"' (type "+i+", enc "+enc+")");
+                    } catch (XMLStreamException sex) {
+                        verifyException(sex, "Illegal encoding argument");
+                    }
+                    // and the Stax2 variant too
+                    sw = createWriter(f, enc, null);
+                    try {
+                        sw.writeStartDocument("1.0", encName, true);
+                        fail("Expected an XMLStreamException for encoding '"+encName
+                                +"' (type "+i+", enc "+enc+")");
+                    } catch (XMLStreamException sex) {
+                        verifyException(sex, "Illegal encoding argument");
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Counterpart of {@link #testXmlDeclEncodingChecking}: legal encoding
+     * names are written out exactly as before.
+     */
+    @Test
+    public void testXmlDeclValidEncodingUnaffected()
+        throws Exception
+    {
+        final String[] valid = new String[] {
+            "UTF-8", "ISO-8859-1", "US-ASCII", "Shift_JIS", "x-MS932_0213", "ANSI_X3.4-1968"
+        };
+        for (int enc = 0; enc <= 3; ++enc) {
+            for (String encName : valid) {
+                XMLOutputFactory2 f = getFactory(1, true, false);
+                StringWriter strw = new StringWriter();
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                XMLStreamWriter2 sw = createWriter(f, enc, new Object[] { strw, bos });
+                sw.writeStartDocument(encName, "1.0");
+                sw.writeEmptyElement("root");
+                sw.writeEndDocument();
+                sw.close();
+                assertEquals("enc "+enc,
+                        "<?xml version='1.0' encoding='"+encName+"'?><root/>",
+                        outputAsString(enc, strw, bos));
+            }
+        }
+    }
+
+    /**
+     * Public id of DOCTYPE declaration is written as is, within double
+     * quotes, so it may only have {@code PubidChar} characters: otherwise
+     * a double quote in it ends the literal and the rest is taken as part
+     * of the declaration.
+     */
+    @Test
+    public void testDoctypePublicIdChecking()
+        throws Exception
+    {
+        final String[] invalid = new String[] {
+            "a\"b",
+            "-//me//EN\" \"other.dtd\" [<!ENTITY e \"x\">]><!--",
+            "a<b", "a>b", "a&b", "a\tb", "caf\u00E9"
+        };
+        for (int i = 0; i <= 2; ++i) {
+            XMLOutputFactory2 f = getFactory(i, true, false);
+            for (int enc = 0; enc <= 3; ++enc) {
+                for (String publicId : invalid) {
+                    XMLStreamWriter2 sw = createWriter(f, enc, null);
+                    try {
+                        sw.writeDTD("root", "sys.dtd", publicId, null);
+                        fail("Expected an XMLStreamException for public id '"+publicId
+                                +"' (type "+i+", enc "+enc+")");
+                    } catch (XMLStreamException sex) {
+                        verifyException(sex, "in DOCTYPE public id");
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Counterpart of {@link #testDoctypePublicIdChecking}: public ids that
+     * only have {@code PubidChar} characters (apostrophe included) are
+     * written out exactly as before.
+     */
+    @Test
+    public void testDoctypeValidPublicIdUnaffected()
+        throws Exception
+    {
+        final String[] valid = new String[] {
+            "-//W3C//DTD XHTML 1.0 Strict//EN", "", "a'b (c)+,./:=?;!*#@$_%"
+        };
+        for (int enc = 0; enc <= 3; ++enc) {
+            for (String publicId : valid) {
+                assertEquals("enc "+enc,
+                        "<!DOCTYPE root PUBLIC \""+publicId+"\" \"sys.dtd\"><root/>",
+                        writeDoctypeDoc(enc, true, publicId));
+            }
+        }
+    }
+
+    /**
+     * Checks of xml declaration encoding and DOCTYPE public id are part of
+     * content validation: nothing is checked if that is disabled.
+     */
+    @Test
+    public void testXmlDeclAndDoctypeNotCheckedIfValidationDisabled()
+        throws Exception
+    {
+        for (int enc = 0; enc <= 3; ++enc) {
+            XMLOutputFactory2 f = getFactory(1, false, false);
+            StringWriter strw = new StringWriter();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            XMLStreamWriter2 sw = createWriter(f, enc, new Object[] { strw, bos });
+            sw.writeStartDocument("x' y='z", "1.0");
+            sw.writeEmptyElement("root");
+            sw.writeEndDocument();
+            sw.close();
+            assertEquals("enc "+enc, "<?xml version='1.0' encoding='x' y='z'?><root/>",
+                    outputAsString(enc, strw, bos));
+
+            assertEquals("enc "+enc, "<!DOCTYPE root PUBLIC \"a\"b\" \"sys.dtd\"><root/>",
+                    writeDoctypeDoc(enc, false, "a\"b"));
+        }
+    }
+
     /*
 ////////////////////////////////////////////////////
 // Internal methods
@@ -645,6 +790,20 @@ public class TestContentValidation
                 }
             }
         }
+    }
+
+    private String writeDoctypeDoc(int enc, boolean checkAll, String publicId)
+        throws Exception
+    {
+        XMLOutputFactory2 f = getFactory(1, checkAll, false);
+        StringWriter strw = new StringWriter();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        XMLStreamWriter2 sw = createWriter(f, enc, new Object[] { strw, bos });
+        sw.writeDTD("root", "sys.dtd", publicId, null);
+        sw.writeEmptyElement("root");
+        sw.writeEndDocument();
+        sw.close();
+        return outputAsString(enc, strw, bos);
     }
 
     private String outputAsString(int enc, StringWriter strw, ByteArrayOutputStream bos)

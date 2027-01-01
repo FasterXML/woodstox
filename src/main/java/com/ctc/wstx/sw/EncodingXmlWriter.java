@@ -336,6 +336,9 @@ public abstract class EncodingXmlWriter
         if (systemId != null) {
             final byte q = (byte) quoteCharForSystemId(systemId);
             if (publicId != null) {
+                if (mCheckContent) {
+                    verifyPublicId(publicId);
+                }
                 writeAscii(" PUBLIC \"");
                 writeRaw(publicId, 0, publicId.length());
                 writeAscii(BYTE_QUOT, BYTE_SPACE);

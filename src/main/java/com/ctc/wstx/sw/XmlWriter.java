@@ -608,6 +608,36 @@ public abstract class XmlWriter
         return '\'';
     }
 
+    /**
+     * Method called to verify that a DOCTYPE public id only has characters
+     * that production [13] PubidChar allows. A PubidLiteral has no escaping
+     * and is always written within double quotes, so any other character
+     * (double quote in particular) can not be written out.
+     *
+     * @since 7.4
+     */
+    protected final void verifyPublicId(String publicId)
+        throws XMLStreamException
+    {
+        for (int i = 0, len = publicId.length(); i < len; ++i) {
+            char c = publicId.charAt(i);
+            if (!isPubidChar(c)) {
+                reportNwfContent("Illegal character "+WstxInputData.getCharDesc(c)
+                        +" in DOCTYPE public id \""+publicId+"\" (index #"+i+")");
+            }
+        }
+    }
+
+    private static boolean isPubidChar(char c)
+    {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9')) {
+            return true;
+        }
+        return (c == ' ') || (c == '\r') || (c == '\n')
+                || ("-'()+,./:=?;!*#@$_%".indexOf(c) >= 0);
+    }
+
     protected void throwOutputError(String msg)
         throws XMLStreamException
     {

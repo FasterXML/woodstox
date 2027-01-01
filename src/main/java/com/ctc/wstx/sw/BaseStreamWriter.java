@@ -705,9 +705,13 @@ public abstract class BaseStreamWriter
         mAnyOutput = true;
 
         if (mConfig.willValidateContent()) {
-            // !!! 06-May-2004, TSa: Should validate encoding?
-            /*if (encoding != null) {
-            }*/
+            // Encoding is written as is within quotes, so it has to be a legal
+            // EncName (XML 1.0 #4.3.3), same as what the reader accepts
+            if (encoding != null && encoding.length() > 0
+                    && !StringUtil.isValidEncodingName(encoding)) {
+                reportNwfContent("Illegal encoding argument ('"+encoding
+                                 +"'); not a legal XML encoding name");
+            }
             if (version != null && version.length() > 0) {
                 if (!(version.equals(XmlConsts.XML_V_10_STR)
                       || version.equals(XmlConsts.XML_V_11_STR))) {
