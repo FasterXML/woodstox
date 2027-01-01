@@ -159,6 +159,11 @@ public final class DefaultInputResolver
         throw new IllegalArgumentException("Unrecognized input argument type for sourceFrom(): "+o.getClass());
     }
 
+    /**
+     * @deprecated Since 7.4 use {@link StreamBootstrapper#getInstance(String, SystemId, InputStream, String)}
+     *   instead: it handles BOM, byte order and XML 1.1
+     */
+    @Deprecated
     public static Reader constructOptimizedReader(ReaderConfig cfg, InputStream in, boolean isXml11, String encoding)
         throws XMLStreamException
     {
