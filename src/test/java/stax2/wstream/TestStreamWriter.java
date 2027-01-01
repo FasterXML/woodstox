@@ -289,6 +289,88 @@ public class TestStreamWriter
     }
 
     /**
+     * Unit test for [woodstox-core#400]: {@code writeRaw()} overloads that allow
+     * leaving start element open, with all writer backends.
+     */
+    @Test
+    public void testRawWithCloseOpenStart()
+        throws IOException, XMLStreamException
+    {
+        // null -> char-backed writer; others byte-backed
+        for (String enc : new String[] { null, "UTF-8", "ISO-8859-1", "US-ASCII" }) {
+            for (int mode = 0; mode < 3; ++mode) {
+                final String nsDecl = (mode == 0) ? "" : " xmlns:p=\"urn:p\"";
+                for (int method = 0; method < 3; ++method) {
+                    final String desc = "encoding="+enc+", mode="+mode+", method="+method;
+
+                    // Start element left open: can still add namespaces, attributes
+                    _testRaw(desc, enc, mode, method, false, false,
+                            "<root><test\n a='1'"+nsDecl+"\n b=\"2\">x</test></root>");
+                    _testRaw(desc, enc, mode, method, true, false,
+                            "<root><test\n a='1'"+nsDecl+"\n b=\"2\"/>x</root>");
+
+                    // Start element closed, same as with older methods
+                    _testRaw(desc, enc, mode, method, false, true,
+                            "<root><test>\n a='1'x</test></root>");
+                    _testRaw(desc, enc, mode, method, true, true,
+                            "<root><test/>\n a='1'x</root>");
+                }
+            }
+        }
+    }
+
+    private void _testRaw(String desc, String enc, int mode, int method,
+            boolean emptyElement, boolean closeOpenStart, String expXml)
+        throws IOException, XMLStreamException
+    {
+        XMLOutputFactory2 f = getFactory(mode > 0, mode == 2);
+        StringWriter strw = new StringWriter();
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        XMLStreamWriter2 w = (XMLStreamWriter2) ((enc == null)
+                ? f.createXMLStreamWriter(strw) : f.createXMLStreamWriter(bytes, enc));
+
+        w.writeStartElement("root");
+        if (emptyElement) {
+            w.writeEmptyElement("test");
+        } else {
+            w.writeStartElement("test");
+        }
+        _writeRaw(w, method, "\n a='1'", closeOpenStart);
+        if (!closeOpenStart) {
+            if (mode > 0) {
+                w.writeNamespace("p", "urn:p");
+            }
+            _writeRaw(w, method, "\n", false);
+            w.writeAttribute("b", "2");
+        }
+        w.writeCharacters(""); // closes start element, if still open
+        // No start element open: flag has no effect
+        _writeRaw(w, method, "x", closeOpenStart);
+        if (!emptyElement) {
+            w.writeEndElement();
+        }
+        w.writeEndElement();
+        w.close();
+
+        assertEquals(desc, expXml, (enc == null) ? strw.toString() : bytes.toString(enc));
+    }
+
+    private void _writeRaw(XMLStreamWriter2 w, int method, String text, boolean closeOpenStart)
+        throws XMLStreamException
+    {
+        switch (method) {
+        case 0:
+            w.writeRaw(text, closeOpenStart);
+            break;
+        case 1:
+            w.writeRaw("[["+text+"]]", 2, text.length(), closeOpenStart);
+            break;
+        default:
+            w.writeRaw(("[["+text+"]]").toCharArray(), 2, text.length(), closeOpenStart);
+        }
+    }
+
+    /**
      * Unit test for [woodstox-core#290]: emitting whitespace (via
      * {@code writeSpace()}, which delegates to {@code writeRaw()}) right
      * after a start element must close the open start tag first, so that the
