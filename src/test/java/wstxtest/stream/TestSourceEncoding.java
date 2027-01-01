@@ -200,6 +200,66 @@ public class TestSourceEncoding extends BaseWstxTest
         }
     }
 
+    // Reads may end anywhere, including within a character of xml declaration
+    @Test
+    public void testSplitReads() throws Exception
+    {
+        for (String enc : new String[] { "UTF-8", "UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE",
+                "IBM037" }) {
+            final byte[] doc = ("<?xml version='1.0'\r\n encoding\r =  '"+enc+"' ?>\n<root>"
+                    +TEXT+"</root>").getBytes(enc);
+            for (int split = 0; split < doc.length; ++split) { // 0 for single-byte reads
+                String desc = enc+", split at "+split;
+                verifySplit(desc, getNewInputFactory().createXMLStreamReader(
+                        new SplitInputStream(doc, split), enc));
+                verifySplit(desc+", auto-detect", getNewInputFactory().createXMLStreamReader(
+                        new SplitInputStream(doc, split)));
+            }
+        }
+    }
+
+    private void verifySplit(String desc, XMLStreamReader sr) throws Exception
+    {
+        sr.nextTag();
+        assertEquals(desc, TEXT, sr.getElementText());
+        sr.close();
+    }
+
+    private static class SplitInputStream extends ByteArrayInputStream
+    {
+        private final int split;
+
+        SplitInputStream(byte[] doc, int split) {
+            super(doc);
+            this.split = split;
+        }
+
+        @Override
+        public synchronized int read(byte[] b, int off, int len) {
+            int max = (split == 0) ? 1 : ((pos < split) ? (split - pos) : len);
+            return super.read(b, off, Math.min(len, max));
+        }
+    }
+
+    // Declared name does not matter, but rest of declaration must be handled
+    @Test
+    public void testLongDeclaredEncoding() throws Exception
+    {
+        StringBuilder name = new StringBuilder();
+        while (name.length() < 80) {
+            name.append('a');
+            verifyText(("<?xml version='1.0' encoding='"+name+"' standalone='yes'?><root>"
+                    +TEXT+"</root>").getBytes(ENC), ENC);
+        }
+    }
+
+    // Name must not be changed to one JDK does not know ("IBM99999")
+    @Test
+    public void testCustomCharset() throws Exception
+    {
+        verifyText(doc(), CustomCharsetProvider.NAME);
+    }
+
     // Name passed is to be returned, if that encoding was used
     @Test
     public void testGetEncoding() throws Exception

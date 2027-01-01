@@ -583,7 +583,9 @@ public final class StreamBootstrapper
         if (normEnc != CharsetNames.CS_UTF16) {
             Charset cs = findCharset(enc);
             if (cs != null) {
-                return CharsetNames.normalize(cs.name());
+                normEnc = CharsetNames.normalize(cs.name());
+                // May be changed to a name JDK does not know, for custom charsets
+                return cs.equals(findCharset(normEnc)) ? normEnc : cs.name();
             }
             // Used for unknown EBCDIC variants too: must fail, not decode incorrectly
             if (normEnc.equals(CharsetNames.CS_EBCDIC_SUBSET)) {
@@ -783,7 +785,7 @@ public final class StreamBootstrapper
         boolean simple = (mBytesPerChar == 1);
         boolean mb = !simple && (mBytesPerChar > 1);
 
-        while (outputPtr < outputBufferLen) {
+        while (true) {
             int c;
 
             if (simple) {
@@ -814,14 +816,14 @@ public final class StreamBootstrapper
             }
 
             if (c == quoteChar) {
-                return outputPtr;
+                // If we ran out of buffer space, let's let caller figure that out
+                return (outputPtr < outputBufferLen) ? outputPtr : -1;
             }
-            outputBuffer[outputPtr++] = (char) c;
+            // Let's just truncate longer values, but match quote
+            if (outputPtr < outputBufferLen) {
+                outputBuffer[outputPtr++] = (char) c;
+            }
         }
-
-        // If we end up this far, we ran out of buffer space... let's let
-        // caller figure that out, though
-        return -1;
     }
 
     protected boolean hasXmlDecl()
@@ -987,10 +989,11 @@ public final class StreamBootstrapper
     protected int nextMultiByte()
         throws IOException, WstxException
     {
-        byte b = (mInputPtr < mInputEnd) ?
-            mByteBuffer[mInputPtr++] : nextByte();
-        byte b2 = (mInputPtr < mInputEnd) ?
-            mByteBuffer[mInputPtr++] : nextByte();
+        if ((mInputEnd - mInputPtr) < mBytesPerChar) {
+            loadMultiByte();
+        }
+        byte b = mByteBuffer[mInputPtr++];
+        byte b2 = mByteBuffer[mInputPtr++];
         int c;
 
         if (mBytesPerChar == 2) {
@@ -1001,11 +1004,9 @@ public final class StreamBootstrapper
             }
         } else {
             // Has to be 4 bytes
-            byte b3 = (mInputPtr < mInputEnd) ?
-                mByteBuffer[mInputPtr++] : nextByte();
-            byte b4 = (mInputPtr < mInputEnd) ?
-                mByteBuffer[mInputPtr++] : nextByte();
-            
+            byte b3 = mByteBuffer[mInputPtr++];
+            byte b4 = mByteBuffer[mInputPtr++];
+
             if (mBigEndian) {
                 c = (b  << 24) | ((b2 & 0xFF) << 16)
                     | ((b3 & 0xFF) << 8) | (b4 & 0xFF);
@@ -1020,6 +1021,27 @@ public final class StreamBootstrapper
             reportNull();
         }
         return c;
+    }
+
+    /**
+     * Method for loading all bytes of the next character, retaining ones already
+     * read: character has to be contiguous in the buffer, to allow pushing it back.
+     */
+    private void loadMultiByte()
+        throws IOException, WstxException
+    {
+        if (mIn != null) { // if null, buffer is owned by the caller, and has all the content
+            final int left = mInputEnd - mInputPtr;
+            System.arraycopy(mByteBuffer, mInputPtr, mByteBuffer, 0, left);
+            mInputProcessed += mInputPtr;
+            mInputRowStart -= mInputPtr;
+            mInputPtr = 0;
+            mInputEnd = left;
+        }
+        if (!ensureLoaded(mBytesPerChar)) {
+            throw new WstxEOFException(ParsingErrorMsgs.SUFFIX_IN_XML_DECL,
+                                       getLocation());
+        }
     }
 
     protected int nextTranslated()
