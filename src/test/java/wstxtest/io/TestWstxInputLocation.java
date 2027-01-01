@@ -1,12 +1,20 @@
 package wstxtest.io;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.io.StringReader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import javax.xml.stream.XMLStreamReader;
+import javax.xml.transform.Source;
+import javax.xml.transform.sax.SAXSource;
 import javax.xml.transform.stream.StreamSource;
 
 import com.ctc.wstx.io.WstxInputLocation;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.xml.sax.InputSource;
 
 /**
  * Unit tests for {@link WstxInputLocation}, the {@link javax.xml.stream.Location}
@@ -165,12 +173,45 @@ public class TestWstxInputLocation extends wstxtest.BaseWstxTest
     @Test
     public void testPublicIdOfDocument() throws Exception
     {
-        StreamSource src = new StreamSource(new StringReader("<root/>"), "http://example.com/doc.xml");
-        src.setPublicId("pub-id");
+        final String sysId = "http://example.com/doc.xml";
+        verifyPublicId(streamSource(new StreamSource(new StringReader("<root/>"), sysId)), sysId);
+        verifyPublicId(streamSource(new StreamSource(xmlStream(), sysId)), sysId);
+        verifyPublicId(saxSource(new InputSource(new StringReader("<root/>")), sysId), sysId);
+        verifyPublicId(saxSource(new InputSource(xmlStream()), sysId), sysId);
+    }
+
+    // And same when document is read using the system id
+    @Test
+    public void testPublicIdWithSystemIdOnly(@TempDir Path dir) throws Exception
+    {
+        Path f = dir.resolve("doc.xml");
+        Files.write(f, utf8Bytes("<root/>"));
+        final String sysId = f.toUri().toURL().toExternalForm();
+        verifyPublicId(streamSource(new StreamSource(sysId)), sysId);
+        verifyPublicId(saxSource(new InputSource(), sysId), sysId);
+    }
+
+    private void verifyPublicId(Source src, String expSystemId) throws Exception
+    {
         XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(src);
         sr.next();
         assertEquals("pub-id", sr.getLocation().getPublicId());
-        assertEquals("http://example.com/doc.xml", sr.getLocation().getSystemId());
+        assertEquals(expSystemId, sr.getLocation().getSystemId());
         sr.close();
+    }
+
+    private InputStream xmlStream() {
+        return new ByteArrayInputStream(utf8Bytes("<root/>"));
+    }
+
+    private static Source streamSource(StreamSource src) {
+        src.setPublicId("pub-id");
+        return src;
+    }
+
+    private static Source saxSource(InputSource src, String systemId) {
+        src.setPublicId("pub-id");
+        src.setSystemId(systemId);
+        return new SAXSource(src);
     }
 }
