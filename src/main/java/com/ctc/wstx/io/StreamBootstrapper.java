@@ -1,6 +1,7 @@
 package com.ctc.wstx.io;
 
 import java.io.*;
+import java.nio.charset.Charset;
 
 import javax.xml.stream.Location;
 import javax.xml.stream.XMLStreamException;
@@ -91,6 +92,14 @@ public final class StreamBootstrapper
     String mInputEncoding = null;
 
     /**
+     * Encoding explicitly specified by the caller, if any (null if none): used for
+     * decoding content, regardless of encoding xml declaration (if any) specifies.
+     *
+     * @since 7.4
+     */
+    private final String mExplicitEncoding;
+
+    /**
      * For single-byte non-ascii-compatible encodings (ok ok, really
      * just EBCDIC), we'll have to use a lookup table.
      */
@@ -102,9 +111,10 @@ public final class StreamBootstrapper
     ///////////////////////////////////////////////////////////////////////
     */
 
-    private StreamBootstrapper(String pubId, SystemId sysId, InputStream in)
+    private StreamBootstrapper(String pubId, SystemId sysId, InputStream in, String encoding)
     {
         super(pubId, sysId);
+        mExplicitEncoding = (encoding == null || encoding.isEmpty()) ? null : encoding;
         mIn = in;
         mInputPtr = mInputEnd = 0;
         mRecycleBuffer = true;
@@ -114,9 +124,11 @@ public final class StreamBootstrapper
      * @param start Pointer to the first valid byte in the buffer
      * @param end Pointer to the offset <b>after</b> last valid byte in the buffer
      */
-    private StreamBootstrapper(String pubId, SystemId sysId, byte[] data, int start, int end)
+    private StreamBootstrapper(String pubId, SystemId sysId, byte[] data, int start, int end,
+            String encoding)
     {
         super(pubId, sysId);
+        mExplicitEncoding = (encoding == null || encoding.isEmpty()) ? null : encoding;
         mIn = null;
         mRecycleBuffer = false;
         mByteBuffer = data;
@@ -136,7 +148,19 @@ public final class StreamBootstrapper
      */
     public static StreamBootstrapper getInstance(String pubId, SystemId sysId, InputStream in)
     {
-        return new StreamBootstrapper(pubId, sysId, in);
+        return getInstance(pubId, sysId, in, null);
+    }
+
+    /**
+     * @param encoding Encoding to use instead of one in xml declaration;
+     *   null or empty to auto-detect
+     *
+     * @since 7.4
+     */
+    public static StreamBootstrapper getInstance(String pubId, SystemId sysId, InputStream in,
+            String encoding)
+    {
+        return new StreamBootstrapper(pubId, sysId, in, encoding);
     }
 
     /**
@@ -147,7 +171,19 @@ public final class StreamBootstrapper
      */
     public static StreamBootstrapper getInstance(String pubId, SystemId sysId, byte[] data, int start, int end)
     {
-        return new StreamBootstrapper(pubId, sysId, data, start, end);
+        return getInstance(pubId, sysId, data, start, end, null);
+    }
+
+    /**
+     * @param encoding Encoding to use instead of one in xml declaration;
+     *   null or empty to auto-detect
+     *
+     * @since 7.4
+     */
+    public static StreamBootstrapper getInstance(String pubId, SystemId sysId, byte[] data, int start, int end,
+            String encoding)
+    {
+        return new StreamBootstrapper(pubId, sysId, data, start, end, encoding);
     }
 
     @SuppressWarnings("resource")
@@ -171,7 +207,7 @@ public final class StreamBootstrapper
         if (hasXmlDecl()) {
             // note: readXmlDecl will set mXml11Handling too
             readXmlDecl(mainDoc, xmlVersion);
-            if (mFoundEncoding != null) {
+            if (mFoundEncoding != null && mExplicitEncoding == null) {
                 normEnc = verifyXmlEncoding(mFoundEncoding);
             }
         } else {
@@ -182,7 +218,15 @@ public final class StreamBootstrapper
 
         // Now, have we figured out the encoding?
 
-        if (normEnc == null) { // not via xml declaration
+        if (mExplicitEncoding != null) {
+            normEnc = resolveExplicitEncoding(mExplicitEncoding);
+            // Name may specify endianness too (otherwise use what was detected)
+            if (normEnc == CharsetNames.CS_UTF32BE) {
+                mBigEndian = true;
+            } else if (normEnc == CharsetNames.CS_UTF32LE) {
+                mBigEndian = false;
+            }
+        } else if (normEnc == null) { // not via xml declaration
             /* 21-Sep-2007, TSa: As with any non-UTF-8 encoding, declaration
              * isn't optional any more. Besides, we need that information
              * anyway to know which variant it is.
@@ -268,8 +312,8 @@ public final class StreamBootstrapper
     }
     
     /**
-     * Since this class only gets used when encoding is not explicitly
-     * passed, need use the encoding that was auto-detected...
+     * @return Encoding actually used: one explicitly passed, if any;
+     *   otherwise one that was auto-detected
      */
     @Override
     public String getInputEncoding() {
@@ -429,6 +473,25 @@ public final class StreamBootstrapper
             mBytesPerChar = 1;
             mBigEndian = true; // doesn't matter
         }
+    }
+
+    /**
+     * @return Normalized name of explicitly specified encoding
+     */
+    private static String resolveExplicitEncoding(String enc)
+    {
+        String normEnc = CharsetNames.normalize(enc);
+        // JDK knows more aliases, and the name we normalize to may not be one of them
+        // ("cp1251" to "IBM1251"). But it considers some of the aliases of
+        // UTF-16 to be big-endian, whereas we can detect endianness
+        if (normEnc != CharsetNames.CS_UTF16) {
+            try {
+                return CharsetNames.normalize(Charset.forName(enc).name());
+            } catch (IllegalArgumentException e) { // illegal or unsupported name
+                ;
+            }
+        }
+        return normEnc;
     }
 
     /**

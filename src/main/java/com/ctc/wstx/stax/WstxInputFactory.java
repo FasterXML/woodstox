@@ -741,11 +741,9 @@ public class WstxInputFactory
 
             try {
                 // 11-Nov-2008, TSa: Let's add optimized handling for byte-block source
-                //   (but only if encoding is to be auto-detected)
-                if (src instanceof Stax2ByteArraySource
-                        && (encoding == null || encoding.length() == 0)) {
+                if (src instanceof Stax2ByteArraySource) {
                     Stax2ByteArraySource bas = (Stax2ByteArraySource) src;
-                    bs = StreamBootstrapper.getInstance(pubId, SystemId.construct(sysId), bas.getBuffer(), bas.getBufferStart(), bas.getBufferEnd());
+                    bs = StreamBootstrapper.getInstance(pubId, SystemId.construct(sysId), bas.getBuffer(), bas.getBufferStart(), bas.getBufferEnd(), encoding);
                 } else {
                     in = ss.constructInputStream();
                     if (in == null) {
@@ -812,17 +810,26 @@ public class WstxInputFactory
                     throw new WstxIOException(ioe);
                 }
             }
-            // Explicitly specified encoding has precedence over xml declaration
-            if (r == null && encoding != null && encoding.length() > 0) {
-                r = DefaultInputResolver.constructOptimizedReader(cfg, in, false, encoding);
-            }
             if (r != null) {
                 bs = ReaderBootstrapper.getInstance(pubId, systemId, r, encoding);
             } else {
-                bs = StreamBootstrapper.getInstance(pubId, systemId, in);
+                bs = StreamBootstrapper.getInstance(pubId, systemId, in, encoding);
             }
         }
-        return createSR(cfg, systemId, bs, forER, autoCloseInput);
+        try {
+            return createSR(cfg, systemId, bs, forER, autoCloseInput);
+        } catch (XMLStreamException e) { // for example, unsupported encoding
+            // Caller may not have access to input, to be able to close it
+            Closeable input = (in == null) ? r : in;
+            if (autoCloseInput && input != null) {
+                try {
+                    input.close();
+                } catch (IOException ioe) {
+                    e.addSuppressed(ioe);
+                }
+            }
+            throw e;
+        }
     }
 
     protected XMLEventAllocator createEventAllocator() 

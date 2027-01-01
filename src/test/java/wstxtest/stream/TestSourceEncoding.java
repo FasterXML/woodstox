@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.transform.Source;
 import javax.xml.transform.sax.SAXSource;
@@ -48,18 +49,7 @@ public class TestSourceEncoding extends BaseWstxTest
     public void testStax2SourceWithStream() throws Exception
     {
         final boolean[] closed = new boolean[1];
-        Stax2BlockSource src = new Stax2BlockSource() {
-            @Override
-            public Reader constructReader() { return null; }
-
-            @Override
-            public InputStream constructInputStream() {
-                return new ByteArrayInputStream(doc()) {
-                    @Override
-                    public void close() { closed[0] = true; }
-                };
-            }
-        };
+        Stax2BlockSource src = stax2Source(closed);
         src.setEncoding(ENC);
         verifyText(src);
         // Stream owned by Woodstox, must be closed
@@ -90,7 +80,73 @@ public class TestSourceEncoding extends BaseWstxTest
     {
         for (String enc : new String[] { "UTF-8", "UTF-16BE", "UTF-16LE" }) {
             verifyText(saxSource(("\uFEFF<root>"+TEXT+"</root>").getBytes(enc), enc));
+            // Also for documents too short to have xml declaration
+            XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(
+                    saxSource("\uFEFF<a/>".getBytes(enc), enc));
+            assertTokenType(START_ELEMENT, sr.next());
+            sr.close();
         }
+    }
+
+    // Byte order must be detected if encoding does not specify it
+    @Test
+    public void testByteOrderDetection() throws Exception
+    {
+        for (String order : new String[] { "BE", "LE" }) {
+            for (String enc : new String[] { "UTF-16", "UTF-32", "UCS-2", "UCS-4", "unicode" }) {
+                String actual = (enc.contains("32") || enc.contains("4") ? "UTF-32" : "UTF-16") + order;
+                String doc = "<?xml version='1.0'?><root>"+TEXT+"</root>";
+                verifyText(saxSource(doc.getBytes(actual), enc));
+                verifyText(saxSource(("\uFEFF"+doc).getBytes(actual), enc));
+            }
+            // and when it can not be detected, one specified must be used
+            for (String enc : new String[] { "UTF-16", "UTF-32" }) {
+                verifyText(saxSource(("\n<root>"+TEXT+"</root>").getBytes(enc+order), enc+order));
+            }
+        }
+    }
+
+    // Name must be accepted if JDK knows it, or if Woodstox does
+    @Test
+    public void testEncodingAliases() throws Exception
+    {
+        verifyText(saxSource(doc(), "latin1"));
+        verifyText(saxSource(doc(), "cp1252"));
+        final String text = "\u043F\u0440\u0438";
+        XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(
+                saxSource(("<root>"+text+"</root>").getBytes("windows-1251"), "cp1251"));
+        assertTokenType(START_ELEMENT, sr.next());
+        assertEquals(text, sr.getElementText());
+        sr.close();
+    }
+
+    // XML 1.1 linefeeds must be normalized as without explicit encoding
+    @Test
+    public void testXml11Linefeeds() throws Exception
+    {
+        byte[] doc = "<?xml version='1.1'?><root>a\u0085b\u2028c</root>".getBytes(StandardCharsets.UTF_8);
+        for (String enc : new String[] { null, "UTF-8" }) {
+            XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(saxSource(doc, enc));
+            assertTokenType(START_ELEMENT, sr.next());
+            assertEquals("a\nb\nc", sr.getElementText());
+            sr.close();
+        }
+    }
+
+    @Test
+    public void testUnsupportedEncoding() throws Exception
+    {
+        final boolean[] closed = new boolean[1];
+        Stax2BlockSource src = stax2Source(closed);
+        src.setEncoding("bogus");
+        try {
+            getNewInputFactory().createXMLStreamReader(src);
+            fail("Should not pass");
+        } catch (XMLStreamException e) {
+            verifyException(e, "Unsupported encoding");
+        }
+        // Stream owned by Woodstox, must be closed
+        assertTrue(closed[0]);
     }
 
     // Without explicit encoding (null or empty), must use auto-detection
@@ -105,6 +161,22 @@ public class TestSourceEncoding extends BaseWstxTest
             src.setEncoding(enc);
             verifyText(src);
         }
+    }
+
+    private static Stax2BlockSource stax2Source(final boolean[] closed)
+    {
+        return new Stax2BlockSource() {
+            @Override
+            public Reader constructReader() { return null; }
+
+            @Override
+            public InputStream constructInputStream() {
+                return new ByteArrayInputStream(doc()) {
+                    @Override
+                    public void close() { closed[0] = true; }
+                };
+            }
+        };
     }
 
     private static Source saxSource(byte[] doc, String enc)
