@@ -1,6 +1,7 @@
 package com.ctc.wstx.io;
 
 import java.io.*;
+import java.nio.charset.Charset;
 
 import javax.xml.stream.Location;
 import javax.xml.stream.XMLStreamException;
@@ -11,12 +12,11 @@ import com.ctc.wstx.cfg.XmlConsts;
 import com.ctc.wstx.exc.*;
 
 /**
- * Input bootstrap class used with streams, when encoding is not known
- * (when encoding is specified by application, a reader is constructed,
- * and then reader-based bootstrapper is used).
+ * Input bootstrap class used with streams and byte blocks. Encoding may be
+ * explicitly specified by the caller; if not, it is auto-detected.
  *<p>
- * Encoding used for an entity (including
- * main document entity) is determined using algorithms suggested in
+ * Auto-detection of encoding used for an entity (including
+ * main document entity) uses algorithms suggested in
  * XML 1.0#3 spec, appendix F
  */
 public final class StreamBootstrapper
@@ -91,6 +91,15 @@ public final class StreamBootstrapper
     String mInputEncoding = null;
 
     /**
+     * Encoding explicitly specified by the caller, if any (null if none): used for
+     * decoding content, regardless of encoding xml declaration (if any) specifies,
+     * unless there is a BOM, or content is detected to be UTF-16 or UTF-32.
+     *
+     * @since 7.4
+     */
+    private final String mExplicitEncoding;
+
+    /**
      * For single-byte non-ascii-compatible encodings (ok ok, really
      * just EBCDIC), we'll have to use a lookup table.
      */
@@ -102,9 +111,10 @@ public final class StreamBootstrapper
     ///////////////////////////////////////////////////////////////////////
     */
 
-    private StreamBootstrapper(String pubId, SystemId sysId, InputStream in)
+    private StreamBootstrapper(String pubId, SystemId sysId, InputStream in, String encoding)
     {
         super(pubId, sysId);
+        mExplicitEncoding = (encoding == null || encoding.isEmpty()) ? null : encoding;
         mIn = in;
         mInputPtr = mInputEnd = 0;
         mRecycleBuffer = true;
@@ -114,9 +124,11 @@ public final class StreamBootstrapper
      * @param start Pointer to the first valid byte in the buffer
      * @param end Pointer to the offset <b>after</b> last valid byte in the buffer
      */
-    private StreamBootstrapper(String pubId, SystemId sysId, byte[] data, int start, int end)
+    private StreamBootstrapper(String pubId, SystemId sysId, byte[] data, int start, int end,
+            String encoding)
     {
         super(pubId, sysId);
+        mExplicitEncoding = (encoding == null || encoding.isEmpty()) ? null : encoding;
         mIn = null;
         mRecycleBuffer = false;
         mByteBuffer = data;
@@ -136,7 +148,20 @@ public final class StreamBootstrapper
      */
     public static StreamBootstrapper getInstance(String pubId, SystemId sysId, InputStream in)
     {
-        return new StreamBootstrapper(pubId, sysId, in);
+        return getInstance(pubId, sysId, in, null);
+    }
+
+    /**
+     * @param encoding Encoding to use instead of one in xml declaration, unless
+     *   there is a BOM, or content is detected to be UTF-16 or UTF-32;
+     *   null or empty to auto-detect
+     *
+     * @since 7.4
+     */
+    public static StreamBootstrapper getInstance(String pubId, SystemId sysId, InputStream in,
+            String encoding)
+    {
+        return new StreamBootstrapper(pubId, sysId, in, encoding);
     }
 
     /**
@@ -147,7 +172,20 @@ public final class StreamBootstrapper
      */
     public static StreamBootstrapper getInstance(String pubId, SystemId sysId, byte[] data, int start, int end)
     {
-        return new StreamBootstrapper(pubId, sysId, data, start, end);
+        return getInstance(pubId, sysId, data, start, end, null);
+    }
+
+    /**
+     * @param encoding Encoding to use instead of one in xml declaration, unless
+     *   there is a BOM, or content is detected to be UTF-16 or UTF-32;
+     *   null or empty to auto-detect
+     *
+     * @since 7.4
+     */
+    public static StreamBootstrapper getInstance(String pubId, SystemId sysId, byte[] data, int start, int end,
+            String encoding)
+    {
+        return new StreamBootstrapper(pubId, sysId, data, start, end, encoding);
     }
 
     @SuppressWarnings("resource")
@@ -171,7 +209,7 @@ public final class StreamBootstrapper
         if (hasXmlDecl()) {
             // note: readXmlDecl will set mXml11Handling too
             readXmlDecl(mainDoc, xmlVersion);
-            if (mFoundEncoding != null) {
+            if (mFoundEncoding != null && mExplicitEncoding == null) {
                 normEnc = verifyXmlEncoding(mFoundEncoding);
             }
         } else {
@@ -182,7 +220,17 @@ public final class StreamBootstrapper
 
         // Now, have we figured out the encoding?
 
-        if (normEnc == null) { // not via xml declaration
+        // (note: BOM is conclusive, as is detection of a multi-byte encoding, so
+        // explicit encoding is not used with those)
+        if (mExplicitEncoding != null && !mHadBOM && mBytesPerChar <= 1) {
+            normEnc = resolveExplicitEncoding(mExplicitEncoding);
+            // Name may specify endianness too (otherwise use what was detected)
+            if (normEnc == CharsetNames.CS_UTF32BE) {
+                mBigEndian = true;
+            } else if (normEnc == CharsetNames.CS_UTF32LE) {
+                mBigEndian = false;
+            }
+        } else if (normEnc == null) { // not via xml declaration
             /* 21-Sep-2007, TSa: As with any non-UTF-8 encoding, declaration
              * isn't optional any more. Besides, we need that information
              * anyway to know which variant it is.
@@ -268,8 +316,8 @@ public final class StreamBootstrapper
     }
     
     /**
-     * Since this class only gets used when encoding is not explicitly
-     * passed, need use the encoding that was auto-detected...
+     * @return Encoding actually used: either one explicitly passed, or one
+     *   that was auto-detected
      */
     @Override
     public String getInputEncoding() {
@@ -310,6 +358,8 @@ public final class StreamBootstrapper
         // Let's first set defaults:
         mBytesPerChar = 0;
         mBigEndian = true;
+        // Not necessarily 0, if we were passed a buffer
+        final int start = mInputPtr;
 
         /* Ok; first just need 4 bytes for determining bytes-per-char from
          * BOM or first char(s) of likely xml declaration:
@@ -317,10 +367,10 @@ public final class StreamBootstrapper
         if (ensureLoaded(4)) {
             bomblock:
             do { // BOM/auto-detection block
-                int quartet = (mByteBuffer[0] << 24)
-                    | ((mByteBuffer[1] & 0xFF) << 16)
-                    | ((mByteBuffer[2] & 0xFF) << 8)
-                    | (mByteBuffer[3] & 0xFF);
+                int quartet = (mByteBuffer[start] << 24)
+                    | ((mByteBuffer[start+1] & 0xFF) << 16)
+                    | ((mByteBuffer[start+2] & 0xFF) << 8)
+                    | (mByteBuffer[start+3] & 0xFF);
 
                 /* Handling of (usually) optional BOM (required for
                  * multi-byte formats); first 32-bit charsets:
@@ -328,10 +378,12 @@ public final class StreamBootstrapper
                 switch (quartet) {
                 case 0x0000FEFF:
                     mBigEndian = true;
-                    mInputPtr = mBytesPerChar = 4;
+                    mBytesPerChar = 4;
+                    mInputPtr += 4;
                     break bomblock;
                 case 0xFFFE0000: // UCS-4, LE?
-                    mInputPtr = mBytesPerChar = 4;
+                    mBytesPerChar = 4;
+                    mInputPtr += 4;
                     mBigEndian = false;
                     break bomblock;
                 case 0x0000FFFE: // UCS-4, in-order...
@@ -345,19 +397,21 @@ public final class StreamBootstrapper
                 // Ok, if not, how about 16-bit encoding BOMs?
                 int msw = quartet >>> 16;
                 if (msw == 0xFEFF) { // UTF-16, BE
-                    mInputPtr = mBytesPerChar = 2;
+                    mBytesPerChar = 2;
+                    mInputPtr += 2;
                     mBigEndian = true;
                     break;
                 }
                 if (msw == 0xFFFE) { // UTF-16, LE
-                    mInputPtr = mBytesPerChar = 2;
+                    mBytesPerChar = 2;
+                    mInputPtr += 2;
                     mBigEndian = false;
                     break;
                 }
 
                 // And if not, then UTF-8 BOM?
                 if ((quartet >>> 8) == 0xEFBBBF) { // UTF-8
-                    mInputPtr = 3;
+                    mInputPtr += 3;
                     mBytesPerChar = 1;
                     mBigEndian = true; // doesn't really matter
                     break;
@@ -366,7 +420,7 @@ public final class StreamBootstrapper
                 /* And if that wasn't succesful, how about auto-detection
                  * for '<?xm' (or subset for multi-byte encodings) marker?
                  */
-                // Note: none of these consume bytes... so ptr remains at 0
+                // Note: none of these consume bytes... so ptr remains at start
 
                 switch (quartet) {
                 case 0x0000003c: // UCS-4, BE?
@@ -414,7 +468,7 @@ public final class StreamBootstrapper
                  */
             } while (false); // BOM/auto-detection block
             
-            mHadBOM = (mInputPtr > 0);
+            mHadBOM = (mInputPtr > start);
 
             // Let's update location markers to ignore BOM.
             mInputProcessed = -mInputPtr;
@@ -429,6 +483,25 @@ public final class StreamBootstrapper
             mBytesPerChar = 1;
             mBigEndian = true; // doesn't matter
         }
+    }
+
+    /**
+     * @return Normalized name of explicitly specified encoding
+     */
+    private static String resolveExplicitEncoding(String enc)
+    {
+        String normEnc = CharsetNames.normalize(enc);
+        // JDK knows more aliases, and the name we normalize to may not be one of them
+        // ("cp1251" to "IBM1251"). But it considers some of the aliases of
+        // UTF-16 to be big-endian, whereas we can detect endianness
+        if (normEnc != CharsetNames.CS_UTF16) {
+            try {
+                return CharsetNames.normalize(Charset.forName(enc).name());
+            } catch (IllegalArgumentException e) { // illegal or unsupported name
+                ;
+            }
+        }
+        return normEnc;
     }
 
     /**

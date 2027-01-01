@@ -743,7 +743,7 @@ public class WstxInputFactory
                 // 11-Nov-2008, TSa: Let's add optimized handling for byte-block source
                 if (src instanceof Stax2ByteArraySource) {
                     Stax2ByteArraySource bas = (Stax2ByteArraySource) src;
-                    bs = StreamBootstrapper.getInstance(pubId, SystemId.construct(sysId), bas.getBuffer(), bas.getBufferStart(), bas.getBufferEnd());
+                    bs = StreamBootstrapper.getInstance(pubId, SystemId.construct(sysId), bas.getBuffer(), bas.getBufferStart(), bas.getBufferEnd(), encoding);
                 } else {
                     in = ss.constructInputStream();
                     if (in == null) {
@@ -791,12 +791,12 @@ public class WstxInputFactory
         } else {
             throw new IllegalArgumentException("Can not instantiate Stax reader for XML source type "+src.getClass()+" (unrecognized type)");
         }
+        SystemId systemId = SystemId.construct(sysId);
         if (bs == null) { // may have already created boostrapper...
-            if (r != null) { 
-                bs = ReaderBootstrapper.getInstance(pubId, SystemId.construct(sysId), r, encoding);
-            } else if (in != null) {
-                bs = StreamBootstrapper.getInstance(pubId, SystemId.construct(sysId), in);
-            } else if (sysId != null && sysId.length() > 0) {
+            if (r == null && in == null) {
+                if (sysId == null || sysId.length() == 0) {
+                    throw new XMLStreamException("Can not create Stax reader for the Source passed -- neither reader, input stream nor system id was accessible; can not use other types of sources (like embedded SAX streams)");
+                }
                 /* 26-Dec-2008, TSa: If we must construct URL from system id,
                  *   it means caller will not have access to resulting
                  *   stream, thus we will force auto-closing.
@@ -804,18 +804,32 @@ public class WstxInputFactory
                 autoCloseInput = true;
                 try {
                     URL url = URLUtil.urlFromSystemId(sysId);
-                    SystemId urlId = SystemId.construct(url);
-                    return createSR(cfg, urlId, StreamBootstrapper.getInstance
-                            (pubId, urlId, URLUtil.inputStreamFromURL(url)),
-                            forER, autoCloseInput);
+                    systemId = SystemId.construct(url);
+                    in = URLUtil.inputStreamFromURL(url);
                 } catch (IOException ioe) {
                     throw new WstxIOException(ioe);
                 }
+            }
+            if (r != null) {
+                bs = ReaderBootstrapper.getInstance(pubId, systemId, r, encoding);
             } else {
-                throw new XMLStreamException("Can not create Stax reader for the Source passed -- neither reader, input stream nor system id was accessible; can not use other types of sources (like embedded SAX streams)");
+                bs = StreamBootstrapper.getInstance(pubId, systemId, in, encoding);
             }
         }
-        return createSR(cfg, SystemId.construct(sysId), bs, forER, autoCloseInput);
+        try {
+            return createSR(cfg, systemId, bs, forER, autoCloseInput);
+        } catch (XMLStreamException e) { // for example, unsupported encoding
+            // Caller may not have access to input, to be able to close it
+            Closeable input = (in == null) ? r : in;
+            if (autoCloseInput && input != null) {
+                try {
+                    input.close();
+                } catch (IOException ioe) {
+                    e.addSuppressed(ioe);
+                }
+            }
+            throw e;
+        }
     }
 
     protected XMLEventAllocator createEventAllocator() 
