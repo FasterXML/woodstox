@@ -75,12 +75,11 @@ public class TestSourceEncoding extends BaseWstxTest
         verifyText(saxSource(doc, ENC));
     }
 
+    // Documents too short to have xml declaration
     @Test
-    public void testByteOrderMarks() throws Exception
+    public void testByteOrderMarkShortDoc() throws Exception
     {
         for (String enc : new String[] { "UTF-8", "UTF-16BE", "UTF-16LE" }) {
-            verifyText(saxSource(("\uFEFF<root>"+TEXT+"</root>").getBytes(enc), enc));
-            // Also for documents too short to have xml declaration
             verifyText("", saxSource("\uFEFF<a/>".getBytes(enc), enc));
         }
     }
@@ -93,6 +92,20 @@ public class TestSourceEncoding extends BaseWstxTest
             for (String enc : new String[] { ENC, "windows-1252", "UTF-8", "UTF-16BE", "UTF-16LE", "UTF-32" }) {
                 for (String decl : new String[] { "", "<?xml version='1.0' encoding='"+ENC+"'?>" }) {
                     verifyText(saxSource(("\uFEFF"+decl+"<root>"+TEXT+"</root>").getBytes(actual), enc));
+                }
+            }
+        }
+    }
+
+    // Same if UTF-16 or UTF-32 is detected from xml declaration
+    @Test
+    public void testConflictingMultiByteEncoding() throws Exception
+    {
+        for (String actual : new String[] { "UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE" }) {
+            for (String enc : new String[] { ENC, "UTF-8", "UTF-16BE", "UTF-16LE", "UTF-32BE", "UTF-32LE" }) {
+                for (String decl : new String[] { "", " encoding='"+actual+"'" }) {
+                    verifyText(saxSource(("<?xml version='1.0'"+decl+"?><root>"+TEXT+"</root>")
+                            .getBytes(actual), enc));
                 }
             }
         }

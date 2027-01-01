@@ -93,7 +93,7 @@ public final class StreamBootstrapper
     /**
      * Encoding explicitly specified by the caller, if any (null if none): used for
      * decoding content, regardless of encoding xml declaration (if any) specifies,
-     * unless there is a BOM.
+     * unless there is a BOM, or content is detected to be UTF-16 or UTF-32.
      *
      * @since 7.4
      */
@@ -153,7 +153,8 @@ public final class StreamBootstrapper
 
     /**
      * @param encoding Encoding to use instead of one in xml declaration, unless
-     *   there is a BOM; null or empty to auto-detect
+     *   there is a BOM, or content is detected to be UTF-16 or UTF-32;
+     *   null or empty to auto-detect
      *
      * @since 7.4
      */
@@ -176,7 +177,8 @@ public final class StreamBootstrapper
 
     /**
      * @param encoding Encoding to use instead of one in xml declaration, unless
-     *   there is a BOM; null or empty to auto-detect
+     *   there is a BOM, or content is detected to be UTF-16 or UTF-32;
+     *   null or empty to auto-detect
      *
      * @since 7.4
      */
@@ -218,8 +220,9 @@ public final class StreamBootstrapper
 
         // Now, have we figured out the encoding?
 
-        // (note: BOM is conclusive, so it has precedence over explicit encoding)
-        if (mExplicitEncoding != null && !mHadBOM) {
+        // (note: BOM is conclusive, as is detection of a multi-byte encoding, so
+        // explicit encoding is not used with those)
+        if (mExplicitEncoding != null && !mHadBOM && mBytesPerChar <= 1) {
             normEnc = resolveExplicitEncoding(mExplicitEncoding);
             // Name may specify endianness too (otherwise use what was detected)
             if (normEnc == CharsetNames.CS_UTF32BE) {
@@ -313,8 +316,8 @@ public final class StreamBootstrapper
     }
     
     /**
-     * @return Encoding actually used: one explicitly passed, if any (and if there
-     *   is no BOM); otherwise one that was auto-detected
+     * @return Encoding actually used: either one explicitly passed, or one
+     *   that was auto-detected
      */
     @Override
     public String getInputEncoding() {
@@ -417,7 +420,7 @@ public final class StreamBootstrapper
                 /* And if that wasn't succesful, how about auto-detection
                  * for '<?xm' (or subset for multi-byte encodings) marker?
                  */
-                // Note: none of these consume bytes... so ptr remains at 0
+                // Note: none of these consume bytes... so ptr remains at start
 
                 switch (quartet) {
                 case 0x0000003c: // UCS-4, BE?
