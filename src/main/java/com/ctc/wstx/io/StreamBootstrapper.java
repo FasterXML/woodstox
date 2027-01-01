@@ -1,6 +1,7 @@
 package com.ctc.wstx.io;
 
 import java.io.*;
+import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 
 import javax.xml.stream.Location;
@@ -534,10 +535,18 @@ public final class StreamBootstrapper
             mBigEndian = true;
         } else if (enc == CharsetNames.CS_UTF32LE) {
             mBigEndian = false;
-        } else if (enc == CharsetNames.CS_UTF16 || enc == CharsetNames.CS_UTF32) {
-            // First character must be '<' or white space, so one of bytes is 0
-            if (!mByteSizeFound && mInputPtr < mInputEnd) {
-                mBigEndian = (mByteBuffer[mInputPtr] == 0);
+        } else if (enc == CharsetNames.CS_UTF16) {
+            // Documents start with '<' or white space; but fragments may start with any
+            // character, and order is not known for most: default is big-endian
+            if (!mByteSizeFound && (mInputEnd - mInputPtr) >= 2) {
+                mBigEndian = (mByteBuffer[mInputPtr+1] != 0)
+                    || "< \t\r\n".indexOf(mByteBuffer[mInputPtr]) < 0;
+            }
+        } else if (enc == CharsetNames.CS_UTF32) {
+            // Wrong order gives an invalid, or at least a (much) higher code point
+            if (!mByteSizeFound && (mInputEnd - mInputPtr) >= 4) {
+                int c = ByteBuffer.wrap(mByteBuffer, mInputPtr, 4).getInt();
+                mBigEndian = Integer.compareUnsigned(c, Integer.reverseBytes(c)) <= 0;
             }
         } else {
             skipExplicitBOM(enc);

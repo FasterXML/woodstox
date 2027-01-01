@@ -186,6 +186,38 @@ public class TestSourceEncoding extends BaseWstxTest
         verifyText(text, ("<root>"+text+"</root>").getBytes("windows-1251"), "cp1251");
     }
 
+    // Fragments may start with any character, not just '<' or white space
+    @Test
+    public void testByteOrderDetectionFragment() throws Exception
+    {
+        for (String text : new String[] { "abc", "\u043f\u0440\u0438", "\u4e00\u4e8c", "\u0100",
+                "\uD83D\uDE00" }) {
+            for (String enc : new String[] { "UTF-16", "UTF-32" }) {
+                for (String order : new String[] { "BE", "LE" }) {
+                    byte[] doc = (text+"<root/>").getBytes(enc+order);
+                    verifyFragment(text, doc, enc+order);
+                    // Order not detectable for UTF-16 text: defaults to big-endian
+                    if (!(enc+order).equals("UTF-16LE")) {
+                        verifyFragment(text, doc, enc);
+                    }
+                }
+            }
+        }
+    }
+
+    private void verifyFragment(String expText, byte[] doc, String enc) throws Exception
+    {
+        javax.xml.stream.XMLInputFactory f = getNewInputFactory();
+        f.setProperty(com.ctc.wstx.api.WstxInputProperties.P_INPUT_PARSING_MODE,
+                com.ctc.wstx.api.WstxInputProperties.PARSING_MODE_FRAGMENT);
+        XMLStreamReader sr = f.createXMLStreamReader(new ByteArrayInputStream(doc), enc);
+        assertTokenType(CHARACTERS, sr.next());
+        assertEquals(expText, getAndVerifyText(sr));
+        assertTokenType(START_ELEMENT, sr.next());
+        assertEquals("root", sr.getLocalName());
+        sr.close();
+    }
+
     // Encodings with BOM that auto-detection does not know, or considers UTF-8
     @Test
     public void testByteOrderMarkOtherEncodings() throws Exception
