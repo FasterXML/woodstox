@@ -1165,8 +1165,29 @@ public abstract class BaseStreamWriter
     public void writeRaw(String text)
         throws XMLStreamException
     {
+        writeRaw(text, true);
+    }
+
+    @Override
+    public void writeRaw(String text, int offset, int length)
+        throws XMLStreamException
+    {
+        writeRaw(text, offset, length, true);
+    }
+
+    @Override
+    public void writeRaw(char[] text, int offset, int length)
+        throws XMLStreamException
+    {
+        writeRaw(text, offset, length, true);
+    }
+
+    @Override // since 7.4
+    public void writeRaw(String text, boolean closeOpenStart)
+        throws XMLStreamException
+    {
         mAnyOutput = true;
-        if (mStartElementOpen) {
+        if (closeOpenStart && mStartElementOpen) {
             closeStartElement(mEmptyElement);
         }
         try {
@@ -1176,31 +1197,31 @@ public abstract class BaseStreamWriter
         }
     }
 
-    @Override
-    public void writeRaw(String text, int start, int offset)
+    @Override // since 7.4
+    public void writeRaw(String text, int offset, int length, boolean closeOpenStart)
         throws XMLStreamException
     {
         mAnyOutput = true;
-        if (mStartElementOpen) {
+        if (closeOpenStart && mStartElementOpen) {
             closeStartElement(mEmptyElement);
         }
         try {
-            mWriter.writeRaw(text, start, offset);
+            mWriter.writeRaw(text, offset, length);
         } catch (IOException ioe) {
             throw new WstxIOException(ioe);
         }
     }
 
-    @Override
-    public void writeRaw(char[] text, int start, int offset)
+    @Override // since 7.4
+    public void writeRaw(char[] text, int offset, int length, boolean closeOpenStart)
         throws XMLStreamException
     {
         mAnyOutput = true;
-        if (mStartElementOpen) {
+        if (closeOpenStart && mStartElementOpen) {
             closeStartElement(mEmptyElement);
         }
         try {
-            mWriter.writeRaw(text, start, offset);
+            mWriter.writeRaw(text, offset, length);
         } catch (IOException ioe) {
             throw new WstxIOException(ioe);
         }
