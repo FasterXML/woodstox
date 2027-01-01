@@ -774,6 +774,7 @@ public class WstxInputFactory
             sysId = ss.getSystemId();
             InputSource isrc = ss.getInputSource();
             if (isrc != null) {
+                pubId = isrc.getPublicId();
                 encoding = isrc.getEncoding();
                 in = isrc.getByteStream();
                 if (in == null) {
@@ -802,7 +803,10 @@ public class WstxInputFactory
                  */
                 autoCloseInput = true;
                 try {
-                    return createSR(cfg, URLUtil.urlFromSystemId(sysId),
+                    URL url = URLUtil.urlFromSystemId(sysId);
+                    SystemId urlId = SystemId.construct(url);
+                    return createSR(cfg, urlId, StreamBootstrapper.getInstance
+                            (pubId, urlId, URLUtil.inputStreamFromURL(url)),
                             forER, autoCloseInput);
                 } catch (IOException ioe) {
                     throw new WstxIOException(ioe);
