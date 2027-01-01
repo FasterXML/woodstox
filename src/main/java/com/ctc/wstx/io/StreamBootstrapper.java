@@ -12,12 +12,11 @@ import com.ctc.wstx.cfg.XmlConsts;
 import com.ctc.wstx.exc.*;
 
 /**
- * Input bootstrap class used with streams, when encoding is not known
- * (when encoding is specified by application, a reader is constructed,
- * and then reader-based bootstrapper is used).
+ * Input bootstrap class used with streams and byte blocks. Encoding may be
+ * explicitly specified by the caller; if not, it is auto-detected.
  *<p>
- * Encoding used for an entity (including
- * main document entity) is determined using algorithms suggested in
+ * Auto-detection of encoding used for an entity (including
+ * main document entity) uses algorithms suggested in
  * XML 1.0#3 spec, appendix F
  */
 public final class StreamBootstrapper

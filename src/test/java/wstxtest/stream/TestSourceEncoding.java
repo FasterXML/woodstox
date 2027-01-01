@@ -81,10 +81,7 @@ public class TestSourceEncoding extends BaseWstxTest
         for (String enc : new String[] { "UTF-8", "UTF-16BE", "UTF-16LE" }) {
             verifyText(saxSource(("\uFEFF<root>"+TEXT+"</root>").getBytes(enc), enc));
             // Also for documents too short to have xml declaration
-            XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(
-                    saxSource("\uFEFF<a/>".getBytes(enc), enc));
-            assertTokenType(START_ELEMENT, sr.next());
-            sr.close();
+            verifyText("", saxSource("\uFEFF<a/>".getBytes(enc), enc));
         }
     }
 
@@ -113,11 +110,7 @@ public class TestSourceEncoding extends BaseWstxTest
         verifyText(saxSource(doc(), "latin1"));
         verifyText(saxSource(doc(), "cp1252"));
         final String text = "\u043F\u0440\u0438";
-        XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(
-                saxSource(("<root>"+text+"</root>").getBytes("windows-1251"), "cp1251"));
-        assertTokenType(START_ELEMENT, sr.next());
-        assertEquals(text, sr.getElementText());
-        sr.close();
+        verifyText(text, saxSource(("<root>"+text+"</root>").getBytes("windows-1251"), "cp1251"));
     }
 
     // XML 1.1 linefeeds must be normalized as without explicit encoding
@@ -126,10 +119,7 @@ public class TestSourceEncoding extends BaseWstxTest
     {
         byte[] doc = "<?xml version='1.1'?><root>a\u0085b\u2028c</root>".getBytes(StandardCharsets.UTF_8);
         for (String enc : new String[] { null, "UTF-8" }) {
-            XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(saxSource(doc, enc));
-            assertTokenType(START_ELEMENT, sr.next());
-            assertEquals("a\nb\nc", sr.getElementText());
-            sr.close();
+            verifyText("a\nb\nc", saxSource(doc, enc));
         }
     }
 
@@ -188,9 +178,14 @@ public class TestSourceEncoding extends BaseWstxTest
 
     private void verifyText(Source src) throws Exception
     {
+        verifyText(TEXT, src);
+    }
+
+    private void verifyText(String expText, Source src) throws Exception
+    {
         XMLStreamReader sr = getNewInputFactory().createXMLStreamReader(src);
         assertTokenType(START_ELEMENT, sr.next());
-        assertEquals(TEXT, sr.getElementText());
+        assertEquals(expText, sr.getElementText());
         sr.close();
     }
 
