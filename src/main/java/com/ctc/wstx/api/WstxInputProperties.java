@@ -213,6 +213,7 @@ public final class WstxInputProperties
      * counted but only after it has been completely read.
      *<p>
      * Default is {@link Long#MAX_VALUE}, that is, no limit.
+     * To only limit expanded entities, see {@link #P_MAX_ENTITY_EXPANSION_LENGTH}.
      * @since 4.2
      */
     public final static String P_MAX_CHARACTERS = "com.ctc.wstx.maxCharacters";
@@ -239,6 +240,30 @@ public final class WstxInputProperties
      * @since 4.3
      */
     public final static String P_MAX_ENTITY_DEPTH = "com.ctc.wstx.maxEntityDepth";
+
+    /**
+     * Property of type {@link java.lang.Long}:
+     * defines maximum total number of characters that may be read from
+     * expanded entities (both general and parameter entities), cumulatively.
+     * Expansions in document content, and in each DTD subset, are counted
+     * separately.
+     *<p>
+     * Unlike {@link #P_MAX_CHARACTERS}, which limits all characters read (main
+     * document and DTD subsets as well as expanded entities) and is unlimited by
+     * default, this limit only counts replacement text of entities, not
+     * content of the main document itself. The two are checked independently.
+     *<p>
+     * Note that content of external entities is counted too, even if entity is only
+     * expanded once: limit needs to be increased to include external entities
+     * larger than the default. Text declaration of an external entity is included,
+     * but only checked after it has been completely read.
+     *<p>
+     * Default value is 50,000,000 characters (same as the JDK
+     * {@code jdk.xml.totalEntitySizeLimit} default).
+     *
+     * @since 7.4
+     */
+    public final static String P_MAX_ENTITY_EXPANSION_LENGTH = "com.ctc.wstx.maxEntityExpansionLength";
 
     // and yet more size constraints (4.3+)
 

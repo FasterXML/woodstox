@@ -37,6 +37,9 @@ Project: woodstox
  (contributed by @aizu-m)
 #358: `URLUtil` replaces any '|' in system ids with ':', not just in `file:///C|` drive form
  (contributed by @winfriedgerlach)
+#361: Add `WstxInputProperties.P_MAX_ENTITY_EXPANSION_LENGTH` to limit total length
+  of entity expansion, including external entities (default: 50,000,000 characters)
+ (contributed by @yawkat)
 #367: Validate all text coalesced by `getElementText()` and typed accessors
   (also fix `getElementText()` losing CDATA that follows text already copied
    for validation)

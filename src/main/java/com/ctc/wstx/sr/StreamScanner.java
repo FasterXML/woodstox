@@ -233,6 +233,16 @@ public abstract class StreamScanner
      * @since 4.3
      */
     protected int mEntityExpansionCount;
+
+    /**
+     * Total number of characters read from expanded (general or parameter)
+     * entities; used for limiting total size of entity expansion.
+     * Note that this is NOT saved/restored along with input context, so that
+     * it accumulates over the whole input.
+     *
+     * @since 7.4
+     */
+    protected long mEntityExpansionLength;
     
     /**
      * Flag that indicates whether linefeeds in the input data are to
@@ -946,7 +956,10 @@ public abstract class StreamScanner
         int entityDepth = mInput.getEntityDepth() + 1;
         verifyLimit("Maximum entity expansion depth", mConfig.getMaxEntityDepth(), entityDepth);
         mInput = newInput;
+        final long prevCharsRead = mTotalCharsRead;
         mInput.initInputLocation(this, mCurrDepth, entityDepth);
+        // Text declaration (if any) has already been read by bootstrapper
+        verifyEntityExpansionLength(mTotalCharsRead - prevCharsRead);
 
         /* 21-Feb-2006, TSa: Linefeeds are NOT normalized when expanding
          *   internal entities (XML, 2.11)
@@ -975,11 +988,10 @@ public abstract class StreamScanner
              * are still known.
              */
             mCurrInputProcessed += mInputEnd;
-            verifyMaxCharacters();
             mCurrInputRowStart -= mInputEnd;
             int count;
             try {
-                count = input.readInto(this);
+                count = readFromInput();
                 if (count > 0) {
                     return true;
                 }
@@ -1036,9 +1048,8 @@ public abstract class StreamScanner
         // Need to update offsets properly
         mCurrInputProcessed += mInputEnd;
         mCurrInputRowStart -= mInputEnd;
-        verifyMaxCharacters();
         try {
-            int count = mInput.readInto(this);
+            int count = readFromInput();
             return (count > 0);
         } catch (IOException ie) {
             throw constructFromIOE(ie);
@@ -1075,12 +1086,46 @@ public abstract class StreamScanner
         if (currAmount >= minAmount) {
             return true;
         }
-        verifyMaxCharacters();
         try {
-            return mInput.readMore(this, minAmount);
+            return readMoreFromInput(minAmount);
         } catch (IOException ie) {
             throw constructFromIOE(ie);
         }
+    }
+
+    /**
+     * Method that all reads via {@link WstxInputSource#readInto} should go through,
+     * to ensure that limits on total number of characters, and on length of
+     * entity expansion, are enforced.
+     *
+     * @since 7.4
+     */
+    protected final int readFromInput()
+        throws IOException, XMLStreamException
+    {
+        verifyMaxCharacters();
+        int count = mInput.readInto(this);
+        if (count > 0) {
+            verifyEntityExpansionLength(count);
+        }
+        return count;
+    }
+
+    /**
+     * Same as {@link #readFromInput} but for {@link WstxInputSource#readMore}.
+     *
+     * @since 7.4
+     */
+    protected final boolean readMoreFromInput(int minAmount)
+        throws IOException, XMLStreamException
+    {
+        verifyMaxCharacters();
+        final long prevCharsRead = mTotalCharsRead;
+        if (mInput.readMore(this, minAmount)) {
+            verifyEntityExpansionLength(mTotalCharsRead - prevCharsRead);
+            return true;
+        }
+        return false;
     }
 
     protected void closeAllInput(boolean force)
@@ -2455,7 +2500,7 @@ public abstract class StreamScanner
      *
      * @since 7.4
      */
-    protected final void verifyMaxCharacters() throws XMLStreamException
+    private void verifyMaxCharacters() throws XMLStreamException
     {
         verifyLimit("Maximum document characters", mConfig.getMaxCharacters(), mTotalCharsRead);
     }
@@ -2465,6 +2510,25 @@ public abstract class StreamScanner
     {
         if (currentValue > maxValue) {
             throw constructLimitViolation(type, maxValue);
+        }
+    }
+
+    /**
+     * Method called when content has been read from the current input source, to
+     * update and check the total length of entity expansion. No-op for
+     * the root input source, which is not an expanded entity.
+     *
+     * @param count Number of characters read
+     *
+     * @since 7.4
+     */
+    private void verifyEntityExpansionLength(long count)
+        throws XMLStreamException
+    {
+        if (mInput != mRootInput) {
+            mEntityExpansionLength += count;
+            verifyLimit("Maximum entity expansion length", mConfig.getMaxEntityExpansionLength(),
+                    mEntityExpansionLength);
         }
     }
 

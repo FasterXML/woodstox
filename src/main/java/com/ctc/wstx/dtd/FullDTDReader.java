@@ -967,10 +967,9 @@ public class FullDTDReader
              * are still known.
              */
             mCurrInputProcessed += mInputEnd;
-            verifyMaxCharacters();
             mCurrInputRowStart -= mInputEnd;
             try {
-                int count = input.readInto(this);
+                int count = readFromInput();
                 if (count > 0) {
                     if (mFlattenWriter != null) {
                         mFlattenWriter.setFlattenStart(mInputPtr);
@@ -1024,10 +1023,9 @@ public class FullDTDReader
 
         // Need to update offsets properly
         mCurrInputProcessed += mInputEnd;
-        verifyMaxCharacters();
         mCurrInputRowStart -= mInputEnd;
         try {
-            int count = mInput.readInto(this);
+            int count = readFromInput();
             if (count > 0) {
                 if (mFlattenWriter != null) {
                     mFlattenWriter.setFlattenStart(mInputPtr);
@@ -1051,9 +1049,8 @@ public class FullDTDReader
         if (mFlattenWriter != null) {
             mFlattenWriter.flush(mInputBuffer, mInputEnd);
         }
-        verifyMaxCharacters();
         try {
-            if (mInput.readMore(this, minAmount)) {
+            if (readMoreFromInput(minAmount)) {
                 if (mFlattenWriter != null) {
                     //mFlattenWriter.setFlattenStart(mInputPtr);
                     mFlattenWriter.setFlattenStart(currAmount);
