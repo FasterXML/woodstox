@@ -9,7 +9,10 @@ package com.ctc.wstx.util;
 public final class TextBuilder
 {
     private final static int MIN_LEN = 60;
-    private final static int MAX_LEN = 120;
+    private final static int MAX_LEN = 192;
+
+    // Buffers smaller than this are doubled when full; others grow by 50%
+    private final static int MAX_LEN_TO_DOUBLE = 1024;
 
     private char[] mBuffer;
 
@@ -122,7 +125,7 @@ public final class TextBuilder
     private void resize(int needSpaceFor) {
         char[] old = mBuffer;
         int oldLen = old.length;
-        int addition = oldLen >> 1; // Grow by 50%
+        int addition = (oldLen < MAX_LEN_TO_DOUBLE) ? oldLen : (oldLen >> 1);
         needSpaceFor -= (oldLen - mBufferLen);
         if (addition < needSpaceFor) {
             addition = needSpaceFor;

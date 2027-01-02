@@ -6,6 +6,8 @@ Project: woodstox
 
 7.4.0 (not yet released)
 
+#259: Grow `TextBuilder` buffers faster (attribute values, namespace URIs)
+ (reported by @winfriedgerlach)
 #282: Remove deprecated, never-supported property `WstxInputProperties.P_VALIDATE_TEXT_CHARS`
 #313: Improve performance of `BasicStreamReader.readTextSecondary()` by using bulk-copy
  (contributed by @winfriedgerlach)
@@ -96,7 +98,7 @@ Project: woodstox
  (contributed by @Manoj7ar)
 #400: Implement new `XMLStreamWriter2.writeRaw()` overloads of `stax2-api` 4.4.0
   (allow leaving start element open)
-- Update to `oss-parent` v80 for latest Maven plug-in versions
+- Update to `oss-parent` v81 for latest Maven plug-in versions
 - Update to `stax2-api` 4.4.0 (from 4.3.1)
 
 7.3.0 (28-Sep-2026)
