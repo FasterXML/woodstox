@@ -95,7 +95,8 @@ Project: woodstox
   (also fix failure for UTF-16/UTF-32 if read ends within a character of xml declaration)
 #397: Validate encoding of xml declaration (`EncName`) and public id of DOCTYPE (`PubidChar`)
   in stream writers, when content validation is enabled: were written as is within quotes
-  (NOTE: charset aliases that are not legal `EncName`s, like `8859_1`, are now rejected)
+  (NOTE: charset aliases that are not legal `EncName`s, like `8859_1`, are now rejected if passed
+   to `writeStartDocument()`; if only passed to factory, canonical name is declared instead)
  (contributed by @Manoj7ar)
 #400: Implement new `XMLStreamWriter2.writeRaw()` overloads of `stax2-api` 4.4.0
   (allow leaving start element open)

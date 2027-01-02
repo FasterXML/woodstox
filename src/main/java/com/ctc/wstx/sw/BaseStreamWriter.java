@@ -17,6 +17,7 @@ package com.ctc.wstx.sw;
 
 import java.io.IOException;
 import java.io.Writer;
+import java.nio.charset.Charset;
 import java.text.MessageFormat;
 
 import javax.xml.namespace.NamespaceContext;
@@ -672,14 +673,14 @@ public abstract class BaseStreamWriter
         if (mEncoding == null) {
             mEncoding = WstxOutputProperties.DEFAULT_OUTPUT_ENCODING;
         }
-        writeStartDocument(mEncoding, WstxOutputProperties.DEFAULT_XML_VERSION);
+        writeStartDocument(declaredEncoding(), WstxOutputProperties.DEFAULT_XML_VERSION);
     }
 
     @Override
     public void writeStartDocument(String version)
         throws XMLStreamException
     {
-        writeStartDocument(mEncoding, version);
+        writeStartDocument(declaredEncoding(), version);
     }
 
     @Override
@@ -687,6 +688,25 @@ public abstract class BaseStreamWriter
         throws XMLStreamException
     {
         doWriteStartDocument(version, encoding, null);
+    }
+
+    /**
+     * Encoding to declare when caller does not pass one: the one writer was
+     * constructed with. That may be a JDK charset alias that is not a legal
+     * EncName (like "8859_1"), in which case canonical name is used instead.
+     */
+    private String declaredEncoding()
+    {
+        final String enc = mEncoding;
+        if (enc == null || enc.length() == 0 || !mConfig.willValidateContent()
+                || StringUtil.isValidEncodingName(enc)) {
+            return enc;
+        }
+        try {
+            return Charset.forName(enc).name();
+        } catch (IllegalArgumentException e) { // illegal or unsupported name
+            return enc; // will be reported as invalid
+        }
     }
 
     protected void doWriteStartDocument(String version, String encoding,
