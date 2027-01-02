@@ -34,6 +34,7 @@ import com.ctc.wstx.cfg.OutputConfigFlags;
 import com.ctc.wstx.exc.WstxIOException;
 import com.ctc.wstx.exc.WstxOutputException;
 import com.ctc.wstx.io.WstxInputData;
+import com.ctc.wstx.util.StringUtil;
 
 /**
  * This is the base class for actual physical xml outputters. These
@@ -621,21 +622,11 @@ public abstract class XmlWriter
     {
         for (int i = 0, len = publicId.length(); i < len; ++i) {
             char c = publicId.charAt(i);
-            if (!isPubidChar(c)) {
+            if (!StringUtil.isPubidChar(c)) {
                 reportNwfContent("Illegal character "+WstxInputData.getCharDesc(c)
                         +" in DOCTYPE public id \""+publicId+"\" (index #"+i+")");
             }
         }
-    }
-
-    private static boolean isPubidChar(char c)
-    {
-        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-                || (c >= '0' && c <= '9')) {
-            return true;
-        }
-        return (c == ' ') || (c == '\r') || (c == '\n')
-                || ("-'()+,./:=?;!*#@$_%".indexOf(c) >= 0);
     }
 
     protected void throwOutputError(String msg)

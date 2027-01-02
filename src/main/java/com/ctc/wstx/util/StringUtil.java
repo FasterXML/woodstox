@@ -343,6 +343,23 @@ public final class StringUtil
         return true;
     }
 
+    /**
+     * Method that verifies that given character is legal within public ids,
+     * as per XML <code>PubidChar</code> production (XML 1.0, section 2.3,
+     * production [13]).
+     *
+     * @since 7.4
+     */
+    public static boolean isPubidChar(char c)
+    {
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9')) {
+            return true;
+        }
+        return (c == ' ') || (c == '\r') || (c == '\n')
+                || ("-'()+,./:=?;!*#@$_%".indexOf(c) >= 0);
+    }
+
     public static boolean matches(String str, char[] cbuf, int offset, int len)
     {
         if (str.length() != len) {

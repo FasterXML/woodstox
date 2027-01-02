@@ -628,22 +628,20 @@ public class TestContentValidation
             XMLOutputFactory2 f = getFactory(i, true, false);
             for (int enc = 0; enc <= 3; ++enc) {
                 for (String encName : invalid) {
-                    XMLStreamWriter2 sw = createWriter(f, enc, null);
-                    try {
-                        sw.writeStartDocument(encName, "1.0");
-                        fail("Expected an XMLStreamException for encoding '"+encName
-                                +"' (type "+i+", enc "+enc+")");
-                    } catch (XMLStreamException sex) {
-                        verifyException(sex, "Illegal encoding argument");
-                    }
-                    // and the Stax2 variant too
-                    sw = createWriter(f, enc, null);
-                    try {
-                        sw.writeStartDocument("1.0", encName, true);
-                        fail("Expected an XMLStreamException for encoding '"+encName
-                                +"' (type "+i+", enc "+enc+")");
-                    } catch (XMLStreamException sex) {
-                        verifyException(sex, "Illegal encoding argument");
+                    // Both the basic Stax and the Stax2 variant
+                    for (boolean stax2 : new boolean[] { false, true }) {
+                        XMLStreamWriter2 sw = createWriter(f, enc, null);
+                        try {
+                            if (stax2) {
+                                sw.writeStartDocument("1.0", encName, true);
+                            } else {
+                                sw.writeStartDocument(encName, "1.0");
+                            }
+                            fail("Expected an XMLStreamException for encoding '"+encName
+                                    +"' (type "+i+", enc "+enc+", stax2 "+stax2+")");
+                        } catch (XMLStreamException sex) {
+                            verifyException(sex, "Illegal encoding argument");
+                        }
                     }
                 }
             }
@@ -663,17 +661,9 @@ public class TestContentValidation
         };
         for (int enc = 0; enc <= 3; ++enc) {
             for (String encName : valid) {
-                XMLOutputFactory2 f = getFactory(1, true, false);
-                StringWriter strw = new StringWriter();
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                XMLStreamWriter2 sw = createWriter(f, enc, new Object[] { strw, bos });
-                sw.writeStartDocument(encName, "1.0");
-                sw.writeEmptyElement("root");
-                sw.writeEndDocument();
-                sw.close();
                 assertEquals("enc "+enc,
                         "<?xml version='1.0' encoding='"+encName+"'?><root/>",
-                        outputAsString(enc, strw, bos));
+                        writeXmlDeclDoc(enc, true, encName));
             }
         }
     }
@@ -740,17 +730,8 @@ public class TestContentValidation
         throws Exception
     {
         for (int enc = 0; enc <= 3; ++enc) {
-            XMLOutputFactory2 f = getFactory(1, false, false);
-            StringWriter strw = new StringWriter();
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            XMLStreamWriter2 sw = createWriter(f, enc, new Object[] { strw, bos });
-            sw.writeStartDocument("x' y='z", "1.0");
-            sw.writeEmptyElement("root");
-            sw.writeEndDocument();
-            sw.close();
             assertEquals("enc "+enc, "<?xml version='1.0' encoding='x' y='z'?><root/>",
-                    outputAsString(enc, strw, bos));
-
+                    writeXmlDeclDoc(enc, false, "x' y='z"));
             assertEquals("enc "+enc, "<!DOCTYPE root PUBLIC \"a\"b\" \"sys.dtd\"><root/>",
                     writeDoctypeDoc(enc, false, "a\"b"));
         }
@@ -790,6 +771,20 @@ public class TestContentValidation
                 }
             }
         }
+    }
+
+    private String writeXmlDeclDoc(int enc, boolean checkAll, String encName)
+        throws Exception
+    {
+        XMLOutputFactory2 f = getFactory(1, checkAll, false);
+        StringWriter strw = new StringWriter();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        XMLStreamWriter2 sw = createWriter(f, enc, new Object[] { strw, bos });
+        sw.writeStartDocument(encName, "1.0");
+        sw.writeEmptyElement("root");
+        sw.writeEndDocument();
+        sw.close();
+        return outputAsString(enc, strw, bos);
     }
 
     private String writeDoctypeDoc(int enc, boolean checkAll, String publicId)

@@ -47,6 +47,7 @@ import com.ctc.wstx.io.WstxInputData;
 import com.ctc.wstx.io.WstxInputLocation;
 import com.ctc.wstx.io.WstxInputSource;
 import com.ctc.wstx.util.ExceptionUtil;
+import com.ctc.wstx.util.StringUtil;
 import com.ctc.wstx.util.SymbolTable;
 import com.ctc.wstx.util.TextBuffer;
 
@@ -85,54 +86,6 @@ public abstract class StreamScanner
      * a whitespace or equals sign.
      */
     protected final static char CHAR_LOWEST_LEGAL_LOCALNAME_CHAR = '-';
-
-    /*
-    ///////////////////////////////////////////////////////////////////////
-    // Character validity constants, structs
-    ///////////////////////////////////////////////////////////////////////
-     */
-
-    /**
-     * Public identifiers only use 7-bit ascii range.
-     */
-    private final static int VALID_PUBID_CHAR_COUNT = 0x80;
-    private final static byte[] sPubidValidity = new byte[VALID_PUBID_CHAR_COUNT];
-    private final static byte PUBID_CHAR_VALID_B = (byte) 1;
-    static {
-        for (int i = 0, last = ('z' - 'a'); i <= last; ++i) {
-            sPubidValidity['A' + i] = PUBID_CHAR_VALID_B;
-            sPubidValidity['a' + i] = PUBID_CHAR_VALID_B;
-        }
-        for (int i = '0'; i <= '9'; ++i) {
-            sPubidValidity[i] = PUBID_CHAR_VALID_B;
-        }
-
-        // 3 main white space types are valid
-        sPubidValidity[0x0A] = PUBID_CHAR_VALID_B;
-        sPubidValidity[0x0D] = PUBID_CHAR_VALID_B;
-        sPubidValidity[0x20] = PUBID_CHAR_VALID_B;
-
-        // And many of punctuation/separator ascii chars too:
-        sPubidValidity['-'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['\''] = PUBID_CHAR_VALID_B;
-        sPubidValidity['('] = PUBID_CHAR_VALID_B;
-        sPubidValidity[')'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['+'] = PUBID_CHAR_VALID_B;
-        sPubidValidity[','] = PUBID_CHAR_VALID_B;
-        sPubidValidity['.'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['/'] = PUBID_CHAR_VALID_B;
-        sPubidValidity[':'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['='] = PUBID_CHAR_VALID_B;
-        sPubidValidity['?'] = PUBID_CHAR_VALID_B;
-        sPubidValidity[';'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['!'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['*'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['#'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['@'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['$'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['_'] = PUBID_CHAR_VALID_B;
-        sPubidValidity['%'] = PUBID_CHAR_VALID_B;
-    }
 
     /*
     ///////////////////////////////////////////////////////////////////////
@@ -2185,8 +2138,7 @@ public abstract class StreamScanner
                 continue;
             } else {
                 // Verify it's a legal pubid char (see XML spec, #13, from 2.3)
-                if ((c >= VALID_PUBID_CHAR_COUNT)
-                    || sPubidValidity[c] != PUBID_CHAR_VALID_B) {
+                if (!StringUtil.isPubidChar(c)) {
                     throwUnexpectedChar(c, " in public identifier");
                 }
             }
