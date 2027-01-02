@@ -4,6 +4,10 @@ Project: woodstox
 === Releases ===
 ------------------------------------------------------------------------
 
+7.4.1 (not yet released)
+
+-
+
 7.4.0 (01-Jan-2027)
 
 #259: Grow `TextBuilder` buffers faster (attribute values, namespace URIs)
