@@ -34,6 +34,7 @@ import com.ctc.wstx.cfg.OutputConfigFlags;
 import com.ctc.wstx.exc.WstxIOException;
 import com.ctc.wstx.exc.WstxOutputException;
 import com.ctc.wstx.io.WstxInputData;
+import com.ctc.wstx.util.StringUtil;
 
 /**
  * This is the base class for actual physical xml outputters. These
@@ -606,6 +607,26 @@ public abstract class XmlWriter
             throwOutputError("Can not write DOCTYPE with system id containing both single and double quotes: \""+systemId+"\"");
         }
         return '\'';
+    }
+
+    /**
+     * Method called to verify that a DOCTYPE public id only has characters
+     * that production [13] PubidChar allows. A PubidLiteral has no escaping
+     * and is always written within double quotes, so any other character
+     * (double quote in particular) can not be written out.
+     *
+     * @since 7.4
+     */
+    protected final void verifyPublicId(String publicId)
+        throws XMLStreamException
+    {
+        for (int i = 0, len = publicId.length(); i < len; ++i) {
+            char c = publicId.charAt(i);
+            if (!StringUtil.isPubidChar(c)) {
+                reportNwfContent("Illegal character "+WstxInputData.getCharDesc(c)
+                        +" in DOCTYPE public id \""+publicId+"\" (index #"+i+")");
+            }
+        }
     }
 
     protected void throwOutputError(String msg)
